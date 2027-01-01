@@ -1,85 +1,32 @@
 @extends('layouts.app')
-
+@section('title', 'Batches to pay')
+@section('actions')<a href="{{ route('disbursement.create') }}" class="btn btn-primary"><i class="ri-add-line"></i> Create batch</a>@endsection
 @section('content')
-    <section class="wrapper">
-        <div class="row">
-            <div class="col-lg-12">
-                <section class="card">
-                    <header class="card-header">
-                        Disbursement batch list
-                    </header>
-                    @include('layouts.partial.validationMessage')
-
-                    <div class="card-body">
-                        <div class="adv-table">
-                            <table class="display table table-bordered table-striped" id="dynamic-table">
-                                <thead>
-                                <tr>
-                                    <th>Batch ID</th>
-                                    <th>Location</th>
-                                    <th>Store Name</th>
-                                    <th>Paid Amount</th>
-                                    <th>ekShop Commission</th>
-                                    <th>Final payment</th>
-                                    <th>From - To</th>
-                                    {{--<th>Net Payable</th>--}}
-                                    {{--                                    <th class="hidden-phone">Disbursement</th>--}}
-                                    @can('isSuperAdmin')
-                                        <th>Action</th>
-                                    @endcan
-                                </tr>
-                                </thead>
-                                <tbody>
-
-                                @foreach($trans as $key=>$batchTran)
-
-                                    <tr class="gradeX">
-                                        <td><a href="{{route('disbursement.batchDetail',$key)}}"
-                                               style="color: red"> {{$key}}</a></td>
-                                        <td>{{ \App\Store::find($batchTran['store_id'])->location->name}}</td>
-                                        <td>{{ \App\Store::find($batchTran['store_id'])->name}}</td>
-                                        <td>{{$batchTran['total_pay']}}</td>
-                                        <td>{{$batchTran['ekshop_commission']}}</td>
-                                        <td>{{$batchTran['final_pay']}}</td>
-                                        <td>{{Carbon\Carbon::parse($batchTran['fromDate'])->format('d/m/y')}} - {{Carbon\Carbon::parse($batchTran['toDate'])->format('d/m/y')}}</td>
-                                        {{--<td>{{Carbon\Carbon::parse($batchTran['fromDate'])}}</td>--}}
-                                        <td>
-                                            {!! Form::open(['route' => 'disbursement.payment'], ['method'=>'post']) !!}
-                                            <input type="hidden" name="batchID" value="{{$key}}">
-                                            <input type="hidden" name="transactionID" value="{{$batchTran['transactionID']}}">
-                                            <input type="hidden" name="storeID" value="{{$batchTran['store_id']}}">
-                                            <input type="hidden" name="totalAmount" value="{{$batchTran['total_pay']}}">
-                                            <button type="submit" class="btn btn-sm btn-outline-info">Disburse</button>
-
-                                            <a href="{{route('batch.delete',$key)}}"> <button type="button" class="btn btn-sm btn-outline-danger">Delete</button></a>
-                                            {!! Form::close() !!}
-                                        </td>
-                                    </tr>
-                                @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </section>
-                <div class="modal fade" id="exampleModalCenter" tabindex="-1" role="dialog"
-                     aria-labelledby="exampleModalCenterTitle" aria-hidden="true">
-                    <div class="modal-dialog modal-dialog-centered" role="document">
-                        <div class="modal-content">
-                            <div class="modal-header">
-                                <h5 class="modal-title" id="exampleModalCenterTitle">Modal title</h5>
-                                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                                    <span aria-hidden="true">&times;</span>
-                                </button>
-                            </div>
-                            <div class="modal-body">
-                                ...
-                            </div>
-                            <div class="modal-footer">
-                                <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-                                <button type="button" class="btn btn-primary">Save changes</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+<section class="card">
+    @if($batches->isEmpty())
+        <x-empty icon="ri-stack-line" title="No batch is waiting"><a href="{{ route('disbursement.create') }}">Create a batch</a> from unpaid sales.</x-empty>
+    @else
+        <div class="card-body">
+            <table class="table table-hover w-100" data-datatable>
+                <thead><tr><th>Batch</th><th>Store</th><th>Period</th><th class="text-end">Total</th><th class="text-end">Commission</th><th class="text-end">To pay</th><th class="text-end" data-orderable="false">Action</th></tr></thead>
+                <tbody>
+                    @foreach($batches as $id => $batch)
+                        <tr>
+                            <td><a href="{{ route('disbursement.batchDetail', $id) }}">{{ $id }}</a><small>{{ $batch['count'] }} {{ Str::plural('sale', $batch['count']) }}</small></td>
+                            <td>{{ $batch['store']?->name }}<small>{{ $batch['store']?->location?->name }}</small></td>
+                            <td data-order="{{ $batch['from']?->timestamp }}">{{ $batch['from']?->format('d M') }} to {{ $batch['to']?->format('d M Y') }}</td>
+                            <td class="num" data-order="{{ $batch['total'] }}">{{ money($batch['total']) }}</td>
+                            <td class="num" data-order="{{ $batch['commission'] }}">{{ money($batch['commission']) }}</td>
+                            <td class="num fw-semibold" data-order="{{ $batch['payable'] }}">{{ money($batch['payable']) }}</td>
+                            <td class="actions">
+                                <a href="{{ route('disbursement.payment', $id) }}" class="btn btn-sm btn-primary">Disburse</a>
+                                <x-action :url="route('batch.delete', $id)" method="DELETE" icon="ri-delete-bin-line" label="Delete batch" tone="danger" confirm="Delete batch {{ $id }}? Its sales go back to unpaid." />
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
+</section>
 @endsection
-

@@ -2,94 +2,26 @@
 
 namespace App\Http\Controllers;
 
-use App\Card;
 use App\Setting;
-use Flasher\Prime\FlasherInterface;
 use Illuminate\Http\Request;
 
 class SettingController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
     public function index()
     {
-
-        $settings=Setting::find(1)->first();
-        return view('setting.view', compact('settings'));
+        return view('setting.view', ['settings' => Setting::current()]);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function create()
+    public function update(Request $request)
     {
-        //
-    }
+        $data = $request->validate([
+            'vat' => 'required|integer|between:0,100',
+            'tax' => 'required|integer|between:0,100',
+            'commission' => 'required|integer|between:0,100',
+        ]);
 
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
-     */
-    public function store(Request $request)
-    {
-        //return $request;
-    }
+        Setting::current()->forceFill($data)->save();
 
-    /**
-     * Display the specified resource.
-     *
-     * @param  \App\Setting  $setting
-     * @return \Illuminate\Http\Response
-     */
-    public function show(Setting $setting)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param  \App\Setting  $setting
-     * @return \Illuminate\Http\Response
-     */
-    public function edit(Setting $setting)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  \App\Setting  $setting
-     * @return \Illuminate\Http\Response
-     */
-    public function update(Request $request, $id)
-    {
-
-        $Setting= Setting::find($id);
-        $Setting->vat = $request->vat;
-        $Setting->tax = $request->tax;
-        $Setting->commission = $request->commission;
-        $Setting->save();
-        return redirect()->back()->with('successMsg','Settings Successfully Updated');
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  \App\Setting  $setting
-     * @return \Illuminate\Http\Response
-     */
-    public function destroy(Setting $setting)
-    {
-        //
+        return redirect()->route('setting.index')->with('successMsg', 'Settings Successfully Updated');
     }
 }

@@ -2,46 +2,36 @@
 
 namespace App\Http\Requests;
 
-use App\location;
+use App\User;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class LocationFormRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     *
-     * @return bool
-     */
-    public function authorize()
+    public function rules(): array
     {
-        return true;
-    }
+        $staff = fn (int $role) => Rule::exists('users', 'id')->where('user_role_id', $role);
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array
-     */
-    public function rules()
-    {
         return [
-            'store_name' => 'required',
-            'slug' => 'required',
-            'contactPerson' => 'required',
-            'address' => 'required',
-            'locationAdmin' => 'required|not_in:Select',
-            'locationOperator' => 'required|not_in:Select',
+            'store_name' => 'required|string|max:255',
+            'slug' => 'required|string|max:20',
+            'contactPerson' => 'required|string|max:255',
+            'contactNumber' => 'required|string|max:30',
+            'address' => 'required|string|max:255',
+            'locationAdmin' => ['required', $staff(User::ADMIN)],
+            'locationOperator' => ['required', $staff(User::OPERATOR)],
         ];
     }
-    public function messages()
+
+    public function attributes(): array
     {
         return [
-            'store_name.required' => 'Give a name of Store',
-            'slug.required' => 'Insert a Slug',
-            'contactPerson.required' => 'Insert a contact person number.',
-            'address.required' => 'Insert a address',
-            'locationAdmin.not_in' => 'Select a admin for location',
-            'locationOperator.not_in' => 'Select a operator for location',
+            'store_name' => 'location name',
+            'slug' => 'prefix',
+            'contactPerson' => 'contact person',
+            'contactNumber' => 'contact number',
+            'locationAdmin' => 'location admin',
+            'locationOperator' => 'location operator',
         ];
     }
 }

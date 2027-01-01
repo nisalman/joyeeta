@@ -1,61 +1,135 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400"></a></p>
+# Joyeeta POS
 
-<p align="center">
-<a href="https://travis-ci.org/laravel/framework"><img src="https://travis-ci.org/laravel/framework.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://poser.pugx.org/laravel/framework/d/total.svg" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://poser.pugx.org/laravel/framework/v/stable.svg" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://poser.pugx.org/laravel/framework/license.svg" alt="License"></a>
+Point of sale and payout system for the Joyeeta Foundation, which supports women entrepreneurs in Bangladesh. Operators record card sales for the stores at each location, and the foundation pays the stores out in batches after deducting the ekShop commission.
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+## Features
+
+- **Sales:** card sales with customer lookup by mobile number, automatic card charge and a printable invoice
+- **Transactions:** search by ID, invoice, customer or mobile, and filter by store, status and date
+- **Payouts:** group the unpaid sales of a store into a batch, then confirm the payment with an optional proof image
+- **Commission report:** ekShop commission for every batch that was paid out
+- **Dashboard:** daily sales, top stores and the amount waiting for payout, for 7, 30 or 90 days
+- **Management:** locations, stores, users, card charges and the commission rate
+- **Interface:** works on phones, with light and dark mode
+
+## How it works
+
+1. An operator records a sale and prints the invoice.
+2. A super admin picks a store and puts its unpaid sales in a batch.
+3. The super admin confirms the payout. The commission is deducted and the sales are marked as disbursed.
+
+Each card has a charge in percent, carried by either the customer or the shop. For a sale of ৳1,000 with a 1.5% charge:
+
+| Charge carried by | Customer pays | Counted for the store |
+|---|---|---|
+| Customer | ৳1,015 | ৳1,015 |
+| Shop owner | ৳1,000 | ৳985 |
+
+The commission is taken from the batch total, which is the sum of the last column.
+
+A sale can be cancelled until it is paid out. Cancelling it also removes it from its batch.
+
+## Roles
+
+| | Super Admin | Admin | Operator |
+|---|:---:|:---:|:---:|
+| Dashboard, sales and transactions | All locations | Own location | Own location |
+| Stores | All locations | Own location | No |
+| Batches, payouts and commission report | Yes | No | No |
+| Locations, users, card charges and rates | Yes | No | No |
+
+Admins and operators are assigned to a location on its edit page.
+
+## Screenshots
+
+| New sale | Invoice |
+|---|---|
+| ![New sale form](docs/screenshots/new-sale.png) | ![Invoice](docs/screenshots/invoice.png) |
+
+| Transactions | Create batch |
+|---|---|
+| ![Transaction list](docs/screenshots/transactions.png) | ![Selecting sales for a batch](docs/screenshots/create-batch.png) |
+
+| Confirm payout | Dark mode |
+|---|---|
+| ![Payout confirmation](docs/screenshots/confirm-payout.png) | ![Dashboard in dark mode](docs/screenshots/dashboard-dark.png) |
+
+<p>
+  <img src="docs/screenshots/mobile-dashboard.png" width="260" alt="Dashboard on a phone">
+  <img src="docs/screenshots/mobile-new-sale.png" width="260" alt="New sale form on a phone">
 </p>
 
-## About Laravel
+All screenshots show demo data.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Built with
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- PHP 8.4 and Laravel 13
+- MySQL
+- Blade, Bootstrap 5.3, jQuery and DataTables
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+CSS, JavaScript and fonts are served from `public/theme`, so there is no Node build step.
 
-## Learning Laravel
+## Installation
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+You need PHP 8.4 or newer with the `pdo_mysql` extension, Composer and MySQL.
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains over 1500 video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+```bash
+git clone https://github.com/nisalman/joyeeta.git
+cd joyeeta
+composer install
+cp .env.example .env
+php artisan key:generate
+```
 
-## Laravel Sponsors
+Create an empty database and set `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` in `.env`. Then create the tables with demo data and start the server:
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the Laravel [Patreon page](https://patreon.com/taylorotwell).
+```bash
+php artisan migrate --seed
+php artisan serve
+```
 
-### Premium Partners
+Open http://localhost:8000 and sign in with a demo account. The password is `123456` for all of them.
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Cubet Techno Labs](https://cubettech.com)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[Many](https://www.many.co.uk)**
-- **[Webdock, Fast VPS Hosting](https://www.webdock.io/en)**
-- **[DevSquad](https://devsquad.com)**
-- **[OP.GG](https://op.gg)**
+| Role | Email |
+|---|---|
+| Super Admin | `admin@admin.com` |
+| Admin | `ladmin@gmail.com` |
+| Operator | `operator@ekshop.com` |
 
-## Contributing
+These accounts are for local development only. The seeder refuses to run when `APP_ENV` is `production`.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## Tests
 
-## Code of Conduct
+```bash
+php artisan test
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+The tests use an in-memory SQLite database and need the `pdo_sqlite` extension. They do not touch the database in `.env`.
 
-## Security Vulnerabilities
+## Deployment
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Back up the database before updating an existing installation, then run:
 
-## License
+```bash
+composer install --no-dev --optimize-autoloader
+php artisan migrate --force
+php artisan optimize
+```
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- Set `APP_ENV=production` and `APP_DEBUG=false` in `.env`.
+- Point the web server at the `public` folder.
+- Make `storage`, `bootstrap/cache` and `public/uploads` writable. Payment proofs are stored in `public/uploads`.
+
+## Project structure
+
+| Path | Contents |
+|---|---|
+| `app/Http/Controllers` | One controller per section |
+| `app/Concerns/BelongsToLocation.php` | Limits stores and transactions to the locations of the user |
+| `app/Card.php` | Card charge calculation |
+| `app/Http/Controllers/DisbursementController.php` | Batches, commission and payouts |
+| `resources/views` | Blade views, with shared parts in `components` |
+| `public/theme` | Theme CSS, JavaScript, fonts and libraries |
+| `tests/Feature` | Tests for access, sales, payouts and management |

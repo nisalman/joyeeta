@@ -2,50 +2,60 @@
 
 namespace App;
 
-use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 class User extends Authenticatable
 {
-    use Notifiable;
+    use HasFactory, Notifiable;
 
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var array
-     */
-    protected $fillable = [
-        'name', 'email', 'password', 'user_type',
+    public const SUPER_ADMIN = 1;
+
+    public const ADMIN = 2;
+
+    public const OPERATOR = 3;
+
+    public const ROLES = [
+        self::SUPER_ADMIN => 'Super Admin',
+        self::ADMIN => 'Admin',
+        self::OPERATOR => 'Operator',
     ];
 
-    /**
-     * The attributes that should be hidden for arrays.
-     *
-     * @var array
-     */
+    protected $fillable = [
+        'name', 'email', 'password',
+    ];
+
     protected $hidden = [
         'password', 'remember_token',
     ];
 
-    /**
-     * The attributes that should be cast to native types.
-     *
-     * @var array
-     */
     protected $casts = [
         'email_verified_at' => 'datetime',
     ];
-    public function admin()
+
+    public function isSuperAdmin(): bool
     {
-        return $this->hasOne(location::class);
+        return $this->user_role_id == self::SUPER_ADMIN;
     }
-    public function operator()
+
+    public function isActive(): bool
     {
-        return $this->hasOne(location::class, 'operator_id');
+        return $this->status == 1;
     }
-    public function location()
+
+    /**
+     * Locations this user may work with: all of them for a super admin,
+     * otherwise the ones they are assigned to.
+     */
+    public function locations(): Builder
     {
-        return $this->hasOne(location::class, 'id');
+        return match ((int) $this->user_role_id) {
+            self::SUPER_ADMIN => location::query(),
+            self::ADMIN => location::where('admin_id', $this->id),
+            self::OPERATOR => location::where('operator_id', $this->id),
+            default => location::whereRaw('1 = 0'),
+        };
     }
 }

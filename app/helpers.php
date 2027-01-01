@@ -1,47 +1,19 @@
 <?php
 
-function userType()
+use App\Store;
+use App\Support\Toaster;
+
+function paymentName($type): string
 {
-    return \Illuminate\Support\Facades\Auth::user()->user_role_id;
+    return Store::PAYMENT_METHODS[(int) $type] ?? 'MFS';
 }
 
-function userName()
+function money($amount): string
 {
-    return \Illuminate\Support\Facades\Auth::user()->name;
+    return '৳'.number_format((float) $amount, 2);
 }
 
-function userId()
+function toastr(): Toaster
 {
-    return \Illuminate\Support\Facades\Auth::user()->id;
-}
-
-function userLocation()
-{
-    return \App\User::find(\Illuminate\Support\Facades\Auth::user()->id);
-
-}
-
-function getUserLocation()
-{
-    return \App\location::where('admin_id', Auth::user()->id)->first();
-
-}
-
-function getCardType($type)
-{
-    if ($type == '1') {
-        return "Amex";
-    } elseif ($type == '2') {
-        return "Visa";
-    } else  {
-        return "Master";
-    }
-}
-function paymentName($type)
-{
-    if ($type == '1') {
-        return "Bank";
-    }  else {
-        return "MFS";
-    }
+    return new Toaster();
 }

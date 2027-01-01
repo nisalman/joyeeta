@@ -14,8 +14,8 @@ class CreateFewDisbuesementColomns extends Migration
     public function up()
     {
         Schema::table('disbursements', function (Blueprint $table) {
-            $table->string('image');
-            $table->string('comment');
+            $table->string('image')->default('');
+            $table->string('comment')->default('');
         });
     }
 

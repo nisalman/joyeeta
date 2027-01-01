@@ -13,11 +13,13 @@ class RemoveFewColomns extends Migration
      */
     public function up()
     {
-        Schema::table('disbursements', function (Blueprint $table) {
-            $table->dropColumn('payment_detail');
-            $table->dropColumn('discount');
-            $table->dropColumn('payment_amount');
-        });
+        foreach (['payment_detail', 'discount', 'payment_amount'] as $column) {
+            if (Schema::hasColumn('disbursements', $column)) {
+                Schema::table('disbursements', function (Blueprint $table) use ($column) {
+                    $table->dropColumn($column);
+                });
+            }
+        }
     }
 
     /**

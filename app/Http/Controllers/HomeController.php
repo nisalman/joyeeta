@@ -2,117 +2,71 @@
 
 namespace App\Http\Controllers;
 
-use App\Disbursement;
-use App\Http\Controllers\Auth;
-
-use App\location;
+use App\Helpers\LogActivity;
 use App\Store;
 use App\Transaction;
-use App\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\DB;
 
 class HomeController extends Controller
 {
-    /**
-     * Create a new controller instance.
-     *
-     * @return void
-     */
-    public function __construct()
+    private const RANGES = [7, 30, 90];
+
+    public function index(Request $request)
     {
-        $this->middleware('auth');
+        $user = $request->user();
+        $days = in_array($request->integer('days'), self::RANGES) ? $request->integer('days') : 30;
+        $from = today()->subDays($days - 1);
+
+        $visible = fn () => Transaction::visibleTo($user);
+        $sold = fn () => $visible()->notCancelled()->where('transactions.created_at', '>=', $from);
+        $sum = DB::raw(Transaction::AMOUNT_SQL);
+
+        $perDay = $sold()
+            ->selectRaw('DATE(created_at) as day, SUM('.Transaction::AMOUNT_SQL.') as total, COUNT(*) as sales')
+            ->groupByRaw('DATE(created_at)')
+            ->get()
+            ->keyBy('day');
+
+        $chart = collect(range(0, $days - 1))->map(function ($i) use ($from, $perDay) {
+            $date = $from->copy()->addDays($i);
+            $row = $perDay->get($date->toDateString());
+
+            return ['date' => $date->format('d M Y'), 'total' => (float) ($row->total ?? 0), 'sales' => (int) ($row->sales ?? 0)];
+        });
+
+        $previous = (float) $visible()->notCancelled()
+            ->where('created_at', '>=', $from->copy()->subDays($days))
+            ->where('created_at', '<', $from)
+            ->sum($sum);
+        $sales = $chart->sum('total');
+
+        $topStores = $sold()
+            ->join('stores', 'stores.id', '=', 'transactions.store_id')
+            ->selectRaw('stores.name, SUM('.Transaction::AMOUNT_SQL.') as total')
+            ->groupBy('stores.id', 'stores.name')
+            ->orderByDesc('total')
+            ->limit(5)
+            ->get();
+
+        return view('admin.home', [
+            'days' => $days,
+            'ranges' => self::RANGES,
+            'chart' => $chart,
+            'sales' => $sales,
+            'change' => $previous > 0 ? ($sales - $previous) / $previous * 100 : null,
+            'salesCount' => $chart->sum('sales'),
+            'pending' => (float) $visible()->pending()->sum('final_payable'),
+            'pendingCount' => $visible()->pending()->count(),
+            'activeStores' => Store::visibleTo($user)->where('is_active', 1)->count(),
+            'locationCount' => $user->locations()->count(),
+            'topStores' => $topStores,
+            'recent' => $visible()->with(['store', 'customer'])->latest('id')->limit(6)->get(),
+        ]);
     }
 
-    /**
-     * Show the application dashboard.
-     *
-     * @return \Illuminate\Contracts\Support\Renderable
-     */
-    public function index()
-    {
-        return view('home');
-    }
-
-    public function superAdminHome()
-    {
-
-        if (Gate::allows('isSuperAdmin')) {
-
-            $adminCount = [];
-            $adminCount['location'] = location::all()->count();
-            $adminCount['store'] = Store::all()->count();
-            $adminCount['transaction'] = Transaction::where('is_cancelled', '0')->count();
-            $adminCount['disbursement'] = Disbursement::all()->count();
-            return view('admin.home', compact('adminCount'));
-
-        } elseif (Gate::allows('isAdmin')) {
-
-            $adminOperatorCount = [];
-             $userLocation = location::where('admin_id', userId())->first();
-             if (empty($userLocation))
-             {
-                 $adminOperatorCount['store'] = 0;
-                 $adminOperatorCount['transaction'] = 0;
-             }
-             else
-             {
-                 $adminOperatorCount['store'] = Store::where('location_id', $userLocation->id)->count();
-                 $adminOperatorCount['transaction'] = Transaction::where('location_id', $userLocation->id)->count();
-             }
-
-
-            return view('admin.home', compact('adminOperatorCount'));
-
-
-        } elseif (Gate::allows('isOperator')) {
-
-            $adminOperatorCount = [];
-            $userLocation = location::where('operator_id', userId())->first();
-            if (empty($userLocation))
-            {
-                $adminOperatorCount['store'] = 0;
-                $adminOperatorCount['transaction'] = 0;
-            }
-            else
-            {
-                $adminOperatorCount['store'] = Store::where('location_id', $userLocation->id)->count();
-                $adminOperatorCount['transaction'] = Transaction::where('location_id', $userLocation->id)->count();
-            }
-
-            return view('admin.home', compact( 'adminOperatorCount'));
-
-
-        }
-
-
-    }
-
-    public function localAdminHome()
-    {
-        return view('admin.home');
-    }
-
-    public function operatorHome()
-    {
-        return view('admin.home');
-    }
-
-
-    public function myTestAddToLog()
-    {
-        dd('log insert successfully.');
-    }
-
-
-    /**
-     * Show the application dashboard.
-     *
-     * @return \Illuminate\Http\Response
-     */
     public function logActivity()
     {
-        $logs = \LogActivity::logActivityLists();
-        return view('logActivity', compact('logs'));
+        return view('logActivity', ['logs' => LogActivity::logActivityLists()]);
     }
 }

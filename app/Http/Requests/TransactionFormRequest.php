@@ -2,63 +2,49 @@
 
 namespace App\Http\Requests;
 
-use App\Transaction;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Support\Facades\Request;
+use Illuminate\Validation\Rule;
 
 class TransactionFormRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     *
-     * @return bool
-     */
-    public function authorize()
-    {
-        return true;
-    }
-
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array
-     */
-
-
-
-
-    public function rules()
+    public function rules(): array
     {
         return [
-            'storeLocation' => 'required|not_in:0',
-            'store_id' => 'required|not_in:Select Store',
-            'customer_number' => 'required',
-            'customerName' => 'required',
-            'customerAddress' => 'required',
-            'receiveable_payment' => 'required',
-            'cardNo' => 'required',
-            'cardType' => 'required|not_in:0',
-            'apprCode' => 'required',
-            'dateTime' => 'required',
-
+            'storeLocation' => ['required', Rule::in($this->user()->locations()->pluck('id'))],
+            'store_id' => ['required', Rule::exists('stores', 'id')
+                ->where('location_id', $this->input('storeLocation'))
+                ->where('is_active', 1)],
+            'customer_number' => 'required|digits_between:6,15',
+            'customerName' => 'required|string|max:255',
+            'customerAddress' => 'required|string|max:255',
+            'receiveable_payment' => 'required|numeric|gt:0|max:99999999',
+            'cardNo' => 'required|string|max:30',
+            'cardType' => 'required|exists:cards,id',
+            'apprCode' => 'required|string|max:50',
+            'dateTime' => 'required|date',
         ];
     }
-    public function messages()
+
+    public function messages(): array
     {
         return [
-            'storeLocation.required' => 'Select Location',
-            'store_id.required' => 'Select Store',
-            'store_id.not_in' => 'Please select a store',
-            'customer_number.required' => 'Insert Customer Number',
-            'customerName.required' => 'Give a name of Customer',
-            'customerAddress.required' => 'Insert Customer address.',
-            'contactName.required' => 'Insert customer name',
-            'cardType.required' => 'Select card type',
-            'cardType.not_in' => 'Select card type',
-            'receiveable_payment.required' => 'Insert payment amount',
-            'cardNo.required' => 'Insert card no',
-            'apprCode.required' => 'Insert appr code',
-            'dateTime.required' => 'Insert Date',
+            'store_id.exists' => 'Please select an active store of this location',
+        ];
+    }
+
+    public function attributes(): array
+    {
+        return [
+            'storeLocation' => 'location',
+            'store_id' => 'store',
+            'customer_number' => 'customer number',
+            'customerName' => 'customer name',
+            'customerAddress' => 'customer address',
+            'receiveable_payment' => 'payable amount',
+            'cardNo' => 'card number',
+            'cardType' => 'card type',
+            'apprCode' => 'APPR code',
+            'dateTime' => 'date and time',
         ];
     }
 }

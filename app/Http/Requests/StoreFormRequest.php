@@ -2,45 +2,39 @@
 
 namespace App\Http\Requests;
 
+use App\Store;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreFormRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     *
-     * @return bool
-     */
-    public function authorize()
-    {
-        return true;
-    }
-
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array
-     */
-    public function rules()
+    public function rules(): array
     {
         return [
-            'storeName' => 'required',
-            'storeNumber' => 'required',
-            'contactNumber' => 'required',
-            'paymenMethod' => 'required',
-            'acNumber' => 'required',
-            'paymentDetails' => 'required',
+            'storeName' => 'required|string|max:255',
+            'storeNumber' => 'required|string|max:50',
+            'locationAdmin' => ['required', Rule::in($this->user()->locations()->pluck('id'))],
+            'contactName' => 'required|string|max:255',
+            'contactNumber' => 'required|string|max:30',
+            'paymenMethod' => ['required', Rule::in(array_keys(Store::PAYMENT_METHODS))],
+            'bank_mfs_name' => 'required|string|max:255',
+            'acNumber' => 'required|string|max:100',
+            'paymentDetails' => 'nullable|string|max:255',
         ];
     }
-        public function messages()
+
+    public function attributes(): array
     {
         return [
-            'storeName.required' => 'Give a name of Store',
-            'storeNumber.required' => 'Insert a Store Number',
-            'contactNumber.required' => 'Insert a contact person number.',
-            'paymenMethod.required' => 'Insert a payment method',
-            'acNumber.required' => 'Insert a account number',
-            'paymentDetails.required' => 'Insert payment details',
+            'storeName' => 'store name',
+            'storeNumber' => 'store number',
+            'locationAdmin' => 'location',
+            'contactName' => 'contact name',
+            'contactNumber' => 'contact number',
+            'paymenMethod' => 'payment method',
+            'bank_mfs_name' => 'bank/MFS name',
+            'acNumber' => 'account number',
+            'paymentDetails' => 'payment details',
         ];
     }
 }

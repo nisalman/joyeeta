@@ -1,109 +1,36 @@
 @extends('layouts.app')
-
+@section('title', 'Card charges')
+@section('subtitle', 'Used for new sales. Saved sales keep the charge they were made with.')
 @section('content')
-    <section class="wrapper">
-        <div class="row">
-            <div class="col-lg-6">
-                <section class="card">
-                    <header class="card-header">
-                        Card charge and carry Settings
-                    </header>
-                    @include('layouts.partial.validationMessage')
-                    <div class="card-body">
-                        {!! Form::open(['route' => ['card.updateData']]) !!}
-                        {{ method_field('POST') }}
-                        <div class="form-group">
-                            <div class="adv-table">
-                                <table class="display table table-bordered table-striped" id="">
-                                    <thead>
-                                    <tr>
-                                        <th>Card Name</th>
-                                        <th>Charge</th>
-                                    </tr>
-                                    </thead>
-                                    <tbody>
-                                    @foreach($cards as $card)
-                                        <tr>
-                                            <td>{{$card->name}}</td>
-                                            <td ><input  class="form-control" type="text" name="charge[{{$card->id}}]" value="{{$card->charge}}"></td>
-                                        </tr>
-                                    @endforeach
-                                    </tbody>
-                                </table>
-                                <br>
-                                <fieldset class="form-group">
-                                    <div class="row">
-                                        <legend class="col-form-label col-sm-3 pt-0"><b>Transaction Cost carried by:</b></legend>
-                                        <div class="col-sm-9">
-                                            <div class="form-check">
-                                                <input class="form-check-input" type="radio" name="costCarry"
-                                                       id="gridRadios1" value="1" checked>
-                                                <label class="form-check-label" for="gridRadios1">
-                                                    Customer
-                                                </label>
-                                            </div>
-                                            <div class="form-check">
-                                                <input class="form-check-input" type="radio" name="costCarry"
-                                                       id="gridRadios2" value="2">
-                                                <label class="form-check-label" for="gridRadios2">
-                                                    Shop Owner
-                                                </label>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </fieldset>
-                            </div>
-                        </div>
-
-                        <button type="submit" class="btn btn-primary">Update</button>
-                        {!! Form::close() !!}
-
-                    </div>
-                </section>
-            </div>
-            <div class="col-lg-6">
-                <section class="card">
-                    <header class="card-header">
-                        Current Settings
-                    </header>
-                    <div class="card-body">
-                        <div class="card-body bio-graph-info">
-                            <!--<h1>New Dashboard BS3 </h1>-->
-                            <div class="adv-table">
-                                <table class="display table table-bordered table-striped" id="">
-                                    <thead>
-                                    <tr>
-                                        <th>SL</th>
-                                        <th>Card Name</th>
-                                        <th>Charge</th>
-                                        <th>Carried by</th>
-                                    </tr>
-                                    </thead>
-                                    <tbody>
-                                    @foreach($cards as $card)
-                                        <tr>
-                                            <td>{{$card->id}}</td>
-                                            <td>{{$card->name}}</td>
-                                            <td>{{$card->charge}}%</td>
-                                            <td>
-                                                @if($card->paid_person==1)
-                                                    Customer
-                                                @else
-                                                    Shop owner
-                                                @endif
-                                            </td>
-                                        </tr>
-                                    @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                    </div>
-                </section>
-
-            </div>
+<form method="POST" action="{{ route('card.update') }}" class="form-narrow">
+    @csrf
+    @method('PUT')
+    <section class="card">
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead><tr><th>Card</th><th>Charge</th><th>Carried by</th></tr></thead>
+                <tbody>
+                    @foreach($cards as $card)
+                        @php($key = "cards.{$card->id}")
+                        <tr>
+                            <td class="fw-semibold">{{ $card->name }}</td>
+                            <td>
+                                <div class="input-group">
+                                    <input type="number" step="0.01" min="0" max="100" required class="form-control @error("$key.charge") is-invalid @enderror" name="cards[{{ $card->id }}][charge]" value="{{ old("$key.charge", $card->charge) }}" aria-label="{{ $card->name }} charge">
+                                    <span class="input-group-text">%</span>
+                                </div>
+                            </td>
+                            <td>
+                                <select class="form-select" name="cards[{{ $card->id }}][paid_person]" aria-label="{{ $card->name }} charge carried by">
+                                    @foreach(\App\Card::CARRIERS as $id => $name)<option value="{{ $id }}" @selected(old("$key.paid_person", $card->paid_person) == $id)>{{ $name }}</option>@endforeach
+                                </select>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
         </div>
     </section>
+    <div class="form-actions"><button type="submit" class="btn btn-primary">Save charges</button></div>
+</form>
 @endsection
-

@@ -3,29 +3,33 @@
 namespace App\Http\Controllers;
 
 use App\Card;
-use App\Setting;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class CardController extends Controller
 {
     public function index()
     {
-        $cards= Card::all();
-        return view('setting.card_setting', compact('cards'));
+        return view('setting.card_setting', ['cards' => Card::orderBy('id')->get()]);
     }
-    public function updateData(Request $request)
-    {
-       // return $request;
-          $charge= $request->charge;
 
-        foreach ($charge as $key=>$p)
-        {
-            $card= Card::find($key);
-            $card->charge = $p;
-            $card->paid_person = $request->costCarry;
+    public function update(Request $request)
+    {
+        $data = $request->validate([
+            'cards' => 'required|array',
+            'cards.*.charge' => 'required|numeric|min:0|max:100',
+            'cards.*.paid_person' => ['required', Rule::in(array_keys(Card::CARRIERS))],
+        ], [], [
+            'cards.*.charge' => 'charge',
+            'cards.*.paid_person' => 'carrier',
+        ]);
+
+        foreach (Card::findMany(array_keys($data['cards'])) as $card) {
+            $card->charge = $data['cards'][$card->id]['charge'];
+            $card->paid_person = $data['cards'][$card->id]['paid_person'];
             $card->save();
         }
 
-        return redirect()->back()->with('successMsg','Card Settings Successfully Updated');
+        return redirect()->route('card.index')->with('successMsg', 'Card Settings Successfully Updated');
     }
 }

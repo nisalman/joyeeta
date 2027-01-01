@@ -4,322 +4,241 @@ namespace App\Http\Controllers;
 
 use App\Disbursement;
 use App\EkshopCommission;
-use App\Http\Requests\DisbursementFormRequest;
 use App\location;
 use App\Setting;
 use App\Store;
 use App\Transaction;
 use Illuminate\Http\Request;
-use DB;
-use Carbon\Carbon;
-
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class DisbursementController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
     public function index()
     {
-        //return Disbursement::find(2)->store->name;
-        $disbursements = Disbursement::where('is_disbursement', '1')->get();
+        $disbursements = Disbursement::with('store')->where('is_disbursement', '1')->latest('id')->get();
+
         return view('disbursement.view', compact('disbursements'));
-
-    }
-
-    public function batchList()
-    {
-        $transData = Transaction::whereNotNull('batch_id')
-            ->where('is_disburse', '0')
-            ->where('is_cancelled', '0')
-            ->get();
-
-        $groupTrans = $transData->groupBy('batch_id');
-
-        $trans = [];
-
-        foreach ($groupTrans as $keys => $froupTran) {
-            $totalPay = 0;
-
-            foreach ($froupTran as $key => $tran) {
-
-                if ($keys == $tran->batch_id) {
-                    $totalPay = $totalPay + $tran->final_payable;
-                }
-            }
-
-
-            $commission = Setting::find(1)->commission;
-            $ekshopComissionAmount = ($totalPay * $commission) / 100;
-            $finalPayable = $totalPay - $ekshopComissionAmount;
-
-
-            $trans[$keys]['total_pay'] = $totalPay;
-            $trans[$keys]['ekshop_commission'] = $ekshopComissionAmount;
-            $trans[$keys]['final_pay'] = $finalPayable;
-            $trans[$keys]['store_id'] = $tran->store_id;
-            $trans[$keys]['transactionID'] = $tran->transactionID;
-            $trans[$keys]['fromDate'] = $froupTran->min('created_at');
-            $trans[$keys]['toDate'] = $froupTran->max('created_at');
-        }
-
-
-        return view('disbursement.batchList', compact('trans'))->with('successMsg', 'Batch Successfully created');
-    }
-
-    public function batchDetail($id)
-    {
-        $batchTransaction = Transaction::where('batch_id', $id)->get();
-
-        return view('disbursement.batch_detail', compact('batchTransaction'));
-    }
-
-    public function batchPayment(Request $request)
-    {
-        //return $request;
-        $storeName = Store::find($request->storeID)->name;
-        $commission = Setting::find(1)->commission;
-        $commissionAmount = ($request->totalAmount * $commission) / 100;
-        $netPayable = $request->totalAmount - $commissionAmount;
-        /*Transaction::where('batch_id', $request->batchID)->update(['is_disburse' => '1']);
-        Disbursement::where('disburse_id', $request->batchID)->update(['is_disbursement' => '1']);*/
-        return view('disbursement.final_disbursement', compact('request', 'netPayable', 'commissionAmount', 'storeName'));
-
-    }
-
-    public function batchDelete($id)
-    {
-        Transaction::where('batch_id', $id)
-            ->update(['batch_id' => null]);
-        return redirect()->back()->with('successMsg', 'Disbursement batch Successfully Deleted');
     }
 
     /**
-     * Show the form for creating a new resource.
-     *
-     * @return \Illuminate\Http\Response
+     * Pick a store and a period, then the sales to put in a batch.
      */
-    public function create()
+    public function create(Request $request)
     {
+        $filters = $request->validate([
+            'location' => 'nullable|integer',
+            'store' => 'nullable|required_with:location|integer|exists:stores,id',
+            'from' => 'nullable|date',
+            'to' => 'nullable|date|after_or_equal:from',
+        ], [
+            'store.required_with' => 'Select a store',
+        ]);
 
-        $locationData = location::where('admin_id', userType())
-            ->first();
+        $store = isset($filters['store']) ? Store::with('location')->find($filters['store']) : null;
+        $transactions = $store
+            ? Transaction::with('customer')
+                ->where('store_id', $store->id)
+                ->pending()
+                ->whereNull('batch_id')
+                ->when($filters['from'] ?? null, fn ($query, $from) => $query->whereDate('created_at', '>=', $from))
+                ->when($filters['to'] ?? null, fn ($query, $to) => $query->whereDate('created_at', '<=', $to))
+                ->orderBy('id')
+                ->get()
+            : collect();
 
-        $allLocation = location::all();
-
-        $storeList = Store::select('id', 'name')
-            ->get();
-        return view('disbursement.create', compact('storeList', 'locationData', 'allLocation'));
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param \Illuminate\Http\Request $request
-     * @return \Illuminate\Http\Response
-     */
-    public function store(DisbursementFormRequest $request)
-    {
-        //return $request;
-        $storeId = Store::find($request->storeId);
-        $fromDate = Carbon::parse($request->from)->format('d-m-y');
-        $toDate = Carbon::parse($request->to)->format('d-m-y');
-
-        $locationData = location::where('admin_id', userType())
-            ->first();
-
-        $allLocation = location::all();
-
-        $storeList = Store::select('id', 'name')
-            ->get();
-
-        $search = Transaction::where('store_id', $request->storeId)
-            ->whereBetween('created_at', [$request->from , $request->to ])
-            ->where('is_disburse', '0')
-            ->where('is_cancelled', '0')
-            ->whereNull('batch_id');
-        $searchRes = $search->get();
-
-
-        $searchSum = $search->sum('final_payable');
-
-        return view('disbursement.batch_selection', compact('searchRes',
-            'locationData', 'allLocation', 'storeList', 'searchSum', 'storeId',
-            'fromDate', 'toDate'));
-
-
+        return view('disbursement.create', [
+            'store' => $store,
+            'transactions' => $transactions,
+            'filters' => $filters,
+            'locations' => location::orderBy('name')->pluck('name', 'id'),
+            'stores' => $store ? Store::where('location_id', $store->location_id)->orderBy('name')->pluck('name', 'id') : collect(),
+        ]);
     }
 
     public function batchDisburse(Request $request)
     {
-
-        $transID = $request->transID;
-
-        $nullChecking = [];
-        for ($i = 0; $i < count($transID); $i++) {
-            $nullChecking[$i] = $transTableData = Transaction::find($transID[$i]);
-            if ($transTableData->batch_id == null or $transTableData->batch_id == "") {
-                $nullChecking[$i] = $transTableData->id;
-            } else {
-                toastr()->warning('Transaction id ' . $transTableData->transactionID . ' is already exist at ' . $transTableData->batch_id, 'Stop!');
-                return $this->create();
-            }
-
-        }
-
-        $storePrefix = Store::find($request->storeID)->location->prefix;
-        $batchId = $storePrefix . '-' . mt_rand(100000, 999999);
-        for ($i = 0; $i < count($nullChecking); $i++) {
-
-            $batchTrans = Transaction::where('id', $nullChecking[$i]);
-            $batchTrans->update(
-                ['batch_id' => $batchId]
-            );
-        }
-
-        return $this->batchList();
-    }
-
-    /**
-     * Display the specified resource.
-     *
-     * @param \App\Disbursement $disbursement
-     * @return \Illuminate\Http\Response
-     */
-    public function show(Disbursement $disbursement)
-    {
-
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param \App\Disbursement $disbursement
-     * @return \Illuminate\Http\Response
-     */
-    public function edit($id)
-    {
-
-        $locationData = location::where('admin_id', userType())
-            ->first();
-        $allLocation = location::all();
-        $storeList = Store::select('id', 'name')
-            ->get();
-
-        return $disbursement = Disbursement::find($id);
-        return view('disbursement.edit', compact('storeList', 'locationData', 'allLocation', 'disbursement'));
-    }
-
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param \Illuminate\Http\Request $request
-     * @param \App\Disbursement $disbursement
-     * @return \Illuminate\Http\Response
-     */
-    public function update(Request $request, $id)
-    {
-
-        $transactionQuery = Transaction::where('store_id', $request->storeId)
-            ->whereBetween('created_at', [$request->from . '%', $request->to . '%'])
-            ->where('is_disburse', 0)
-            ->where('is_cancelled', '0');
-        if ($transactionQuery == NULL) {
-            return 'null';
-        }
-
-        $totalAmountBetweenDate = $transactionQuery->sum('final_payable');
-        $allTrans = $transactionQuery->select('created_at')->get();
-
-        foreach ($allTrans as $allTran) {
-            Transaction::where('created_at', $allTran->created_at)
-                ->update(['is_disburse' => 1]);
-        }
-
-        //return Store::where('id', $request->storeId);
-        $storeBalance = Store::find($request->storeId)->balance;
-
-        if ($storeBalance > $totalAmountBetweenDate) {
-            $balanceAfterDisburse = $storeBalance - $totalAmountBetweenDate;
-            // return $totalAmountBetweenDate;
-            Store::where('id', $request->storeId)
-                ->update(['balance' => $balanceAfterDisburse]);
-
-            $Disbursement = Disbursement::find($id);
-            $Disbursement->store_id = $request->storeId;
-            $Disbursement->disburse_id = $request->disburse_id;
-            $Disbursement->commission_amount = $request->commission;
-            $Disbursement->is_disbursement = $request->isDisvursed;
-            $Disbursement->payment_amount = $request->paymentAmount;
-            $Disbursement->payment_detail = $request->paymentDetails;
-            $Disbursement->net_payable = $totalAmountBetweenDate;
-            $Disbursement->discount = $request->discount;
-            $Disbursement->from = $request->from;
-            $Disbursement->to = $request->to;
-            //return $Disbursement;
-            $Disbursement->save();
-            return redirect()->back()->with('successMsg', 'Disbursement Successfully Updated');
-
-
-        } else {
-            return 'You dont get more than your earning';
-        }
-        //return $Disbursement;
-        $Disbursement->save();
-        return redirect()->back()->with('successMsg', 'Disbursement Successfully Made');
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param \App\Disbursement $disbursement
-     * @return \Illuminate\Http\Response
-     */
-    public function confirmDisburse(Request $request)
-    {
-
-        $this->validate($request, [
-
-            'image' => 'mimes:jpeg,jpg,bmp,png',
+        $data = $request->validate([
+            'storeID' => 'required|integer|exists:stores,id',
+            'transID' => 'required|array|min:1',
+            'transID.*' => 'integer',
+        ], [
+            'transID.required' => 'Select at least one transaction',
         ]);
-        $image = $request->file('image');
-        if (isset($image)) {
-            $currentDate = Carbon::now()->toDateString();
-            $imagename = $request->batchID . '-' . $currentDate . '-' . uniqid() . '.' . $image->getClientOriginalExtension();
-            if (!file_exists('uploads')) {
-                mkdir('uploads', 0777, true);
+
+        $ids = array_unique($data['transID']);
+        $batchId = $this->newBatchId(Store::findOrFail($data['storeID']));
+
+        $added = DB::transaction(function () use ($ids, $data, $batchId) {
+            $available = Transaction::whereIn('id', $ids)
+                ->where('store_id', $data['storeID'])
+                ->pending()
+                ->whereNull('batch_id')
+                ->lockForUpdate()
+                ->pluck('id');
+
+            if ($available->count() !== count($ids)) {
+                return false;
             }
-            $image->move('uploads/', $imagename);
-        } else {
-            $imagename = $request->image;
+
+            Transaction::whereIn('id', $available)->update(['batch_id' => $batchId]);
+
+            return true;
+        });
+
+        if (! $added) {
+            toastr()->warning('Some of these transactions were changed or batched by someone else. Search again.', 'Batch not created');
+
+            return redirect()->back();
         }
-        $Disbursement = new Disbursement();
-        $Disbursement->comment = $request->comment;
-        $Disbursement->disburse_id = $request->batchID;
-        $Disbursement->is_disbursement = 1;
-        $Disbursement->commission_amount = $request->commissionAmount;
-        $Disbursement->store_id = $request->storeID;
-        $Disbursement->net_payable = $request->totalAmount;
-        $Disbursement->image = $imagename;
-        // return $Disbursement;
-        $Disbursement->save();
-        Transaction::where('batch_id', $request->batchID)->update(['is_disburse' => '1']);
-        Disbursement::where('disburse_id', $request->batchID)->update(['is_disbursement' => '1']);
 
-        $ekshopcommission =new EkshopCommission;
-        $ekshopcommission->batch_id=$request->batchID;
-        $ekshopcommission->amount=$request->commissionAmount;
-        $ekshopcommission->save();
-
-        return $this->index()->with('successMsg', 'Batch Successfully disbursed');
+        return redirect()->route('disbursement.batchList')->with('successMsg', 'Batch Successfully created');
     }
 
-    public function destroy($id)
+    public function batchList()
     {
+        $batches = Transaction::with('store.location')
+            ->whereNotNull('batch_id')
+            ->pending()
+            ->latest('id')
+            ->get()
+            ->groupBy('batch_id')
+            ->map(fn (Collection $transactions) => $this->totals($transactions) + [
+                'store' => $transactions->first()->store,
+                'count' => $transactions->count(),
+                'from' => $transactions->min('created_at'),
+                'to' => $transactions->max('created_at'),
+            ]);
 
-
+        return view('disbursement.batchList', compact('batches'));
     }
 
+    public function batchDetail($batch)
+    {
+        $transactions = Transaction::with(['store.location', 'customer'])->where('batch_id', $batch)->orderBy('id')->get();
+        abort_if($transactions->isEmpty(), 404);
+
+        return view('disbursement.batch_detail', compact('batch', 'transactions'));
+    }
+
+    public function batchDelete($batch)
+    {
+        $deleted = Transaction::where('batch_id', $batch)->where('is_disburse', '0')->update(['batch_id' => null]);
+        abort_if($deleted === 0, 404);
+
+        return redirect()->route('disbursement.batchList')->with('successMsg', 'Disbursement batch Successfully Deleted');
+    }
+
+    public function batchPayment($batch)
+    {
+        $transactions = Transaction::with('store.location')->where('batch_id', $batch)->pending()->get();
+
+        if ($transactions->isEmpty()) {
+            return $this->nothingToPay();
+        }
+
+        return view('disbursement.final_disbursement', $this->totals($transactions) + [
+            'batch' => $batch,
+            'store' => $transactions->first()->store,
+            'count' => $transactions->count(),
+        ]);
+    }
+
+    public function confirmDisburse(Request $request, $batch)
+    {
+        $request->validate([
+            'image' => 'nullable|image|mimes:jpeg,jpg,bmp,png|max:5120',
+            'comment' => 'nullable|string|max:255',
+            'expected' => 'required|numeric',
+        ]);
+
+        $result = DB::transaction(function () use ($request, $batch) {
+            // Locked so that two confirmations cannot both pay the batch
+            $transactions = Transaction::where('batch_id', $batch)->pending()->lockForUpdate()->get();
+
+            if ($transactions->isEmpty()) {
+                return 'empty';
+            }
+
+            $totals = $this->totals($transactions);
+
+            // Someone cancelled a sale or changed the commission after the page was opened
+            if (abs($totals['payable'] - (float) $request->expected) >= 0.01) {
+                return 'changed';
+            }
+
+            $disbursement = new Disbursement();
+            $disbursement->disburse_id = $batch;
+            $disbursement->store_id = $transactions->first()->store_id;
+            $disbursement->is_disbursement = '1';
+            $disbursement->net_payable = $totals['total']; // holds the total before commission
+            $disbursement->commission_amount = $totals['commission'];
+            $disbursement->comment = $request->comment;
+            $disbursement->image = $this->saveImage($request, $batch);
+            $disbursement->save();
+
+            $commission = new EkshopCommission();
+            $commission->batch_id = $batch;
+            $commission->amount = $totals['commission'];
+            $commission->save();
+
+            Transaction::whereKey($transactions->modelKeys())->update(['is_disburse' => '1']);
+
+            return 'paid';
+        });
+
+        if ($result === 'empty') {
+            return $this->nothingToPay();
+        }
+
+        if ($result === 'changed') {
+            toastr()->warning('The batch total changed. Check the new amount and confirm again.', 'Not disbursed');
+
+            return redirect()->route('disbursement.payment', $batch);
+        }
+
+        return redirect()->route('disbursement.index')->with('successMsg', 'Batch Successfully disbursed');
+    }
+
+    /**
+     * @return array{total: float, commission: float, payable: float, rate: int}
+     */
+    private function totals(Collection $transactions): array
+    {
+        $rate = (int) Setting::current()->commission;
+        $total = round((float) $transactions->sum('final_payable'), 2);
+        $commission = round($total * $rate / 100, 2);
+
+        return ['total' => $total, 'commission' => $commission, 'payable' => round($total - $commission, 2), 'rate' => $rate];
+    }
+
+    private function newBatchId(Store $store): string
+    {
+        do {
+            $id = $store->location->prefix.'-'.random_int(100000, 999999);
+        } while (Transaction::where('batch_id', $id)->exists() || Disbursement::where('disburse_id', $id)->exists());
+
+        return $id;
+    }
+
+    private function saveImage(Request $request, string $batch): ?string
+    {
+        $image = $request->file('image');
+
+        if (! $image) {
+            return null;
+        }
+
+        $name = preg_replace('/[^A-Za-z0-9-]/', '', $batch).'-'.now()->toDateString().'-'.uniqid().'.'.$image->extension();
+        $image->move(public_path('uploads'), $name);
+
+        return $name;
+    }
+
+    private function nothingToPay()
+    {
+        toastr()->warning('This batch has already been disbursed or deleted.');
+
+        return redirect()->route('disbursement.batchList');
+    }
 }

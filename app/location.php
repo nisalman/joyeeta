@@ -8,19 +8,21 @@ class location extends Model
 {
     public function transaction()
     {
-        $this->hasOne(Transaction::class);
+        return $this->hasMany(Transaction::class);
     }
+
     public function admin()
     {
-        return $this->belongsTo(User::class,'admin_id');
+        return $this->belongsTo(User::class, 'admin_id');
     }
+
     public function operator()
     {
-        return $this->belongsTo(User::class,'operator_id');
+        return $this->belongsTo(User::class, 'operator_id');
     }
+
     public function store()
     {
         return $this->hasMany(Store::class);
     }
-
 }
