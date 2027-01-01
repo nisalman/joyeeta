@@ -1,53 +1,24 @@
 @extends('layouts.app')
-
+@section('title', 'Batch '.$batch)
+@section('subtitle', $transactions->first()->store?->name.', '.$transactions->first()->store?->location?->name)
 @section('content')
-    <section class="wrapper">
-        <div class="row">
-            <div class="col-lg-12">
-                <section class="card">
-                    <header class="card-header">
-                        Disbursement
-                    </header>
-                    @include('layouts.partial.validationMessage')
-                    <div class="col-lg-12">
-                        @include('layouts.partial.validationMessage')
-                        <div class="card-body">
-
-                            <div class="adv-table">
-                                <table class="display table table-bordered table-striped">
-                                    <thead>
-                                    <tr>
-                                        <th>Transaction ID</th>
-                                        <th>Disbursement</th>
-                                        <th>TransactionDate</th>
-                                    </tr>
-                                    </thead>
-                                    <tbody>
-                                    @foreach($batchTransaction as $transaction)
-                                        <tr class="gradeX">
-
-                                            <td>{{$transaction->transactionID}}</td>
-                                            <td>{{$transaction->final_payable}}</td>
-                                            <td>{{ Carbon\Carbon::parse($transaction->created_at)->format('d/m/Y') }}</td>
-                                        </tr>
-                                    @endforeach
-
-                                    </tbody>
-                                </table>
-                                {!! Form::close() !!}
-
-                            </div>
-                        </div>
-                    </div>
-                </section>
-
-            </div>
-        </div>
-    </section>
-
+<section class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead><tr><th>Transaction</th><th>Customer</th><th>Date</th><th>Status</th><th class="text-end">Amount</th></tr></thead>
+            <tbody>
+                @foreach($transactions as $transaction)
+                    <tr>
+                        <td><a href="{{ route('transaction.invoice', $transaction) }}">{{ $transaction->transactionID }}</a></td>
+                        <td>{{ $transaction->customer?->name }}</td>
+                        <td>{{ $transaction->created_at?->format('d M Y') }}</td>
+                        <td><x-transaction-status :transaction="$transaction" /></td>
+                        <td class="num">{{ money($transaction->final_payable) }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+            <tfoot><tr><th colspan="4">Total</th><th class="num">{{ money($transactions->where('is_cancelled', '!=', 1)->sum('final_payable')) }}</th></tr></tfoot>
+        </table>
+    </div>
+</section>
 @endsection
-
-
-
-
-

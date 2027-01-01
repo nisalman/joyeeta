@@ -14,7 +14,7 @@ class AddUserFieldsOnStore extends Migration
     public function up()
     {
         Schema::table('stores', function (Blueprint $table) {
-            $table->integer('user_id');
+            $table->integer('user_id')->default(0);
         });
     }
 

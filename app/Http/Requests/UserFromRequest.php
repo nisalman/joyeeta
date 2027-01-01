@@ -2,45 +2,29 @@
 
 namespace App\Http\Requests;
 
+use App\User;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UserFromRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     *
-     * @return bool
-     */
-    public function authorize()
+    public function rules(): array
     {
-        return true;
+        $id = $this->route('user');
+        $isSuperAdmin = $id && User::findOrFail($id)->isSuperAdmin();
+
+        return [
+            'name' => 'required|string|max:255',
+            'number' => 'required|string|max:30',
+            'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($id)],
+            'address' => 'required|string|max:255',
+            'password' => [$id ? 'nullable' : 'required', 'string', 'min:8'],
+            'userType' => $isSuperAdmin ? 'nullable' : ['required', Rule::in([User::ADMIN, User::OPERATOR])],
+        ];
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array
-     */
-    public function rules()
+    public function attributes(): array
     {
-        return [
-            'name' => 'required',
-            'number' => 'required',
-            'email' => 'required',
-            'address' => 'required',
-            'password' => 'required',
-            'userType' => 'required',
-        ];
-    }
-    public function messages()
-    {
-        return [
-            'name.required' => 'Give a name of user',
-            'password.required' => 'Insert a password',
-            'email.required' => 'Insert an email.',
-            'mobile.required' => 'Insert a mobile number',
-            'address.required' => 'Insert a address',
-            'userType.required' => 'Select this user role',
-        ];
+        return ['number' => 'contact number', 'userType' => 'user type'];
     }
 }

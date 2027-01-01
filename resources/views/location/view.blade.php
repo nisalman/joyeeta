@@ -1,53 +1,25 @@
 @extends('layouts.app')
-
+@section('title', 'Locations')
+@section('actions')<a href="{{ route('location.create') }}" class="btn btn-primary"><i class="ri-add-line"></i> Create location</a>@endsection
 @section('content')
-    <section class="wrapper">
-        <div class="row">
-            <div class="col-lg-12">
-                <section class="card">
-                    <header class="card-header">
-                        Location list
-                    </header>
-                    <div class="card-body">
-                        <div class="adv-table">
-                            <table class="display table table-bordered table-striped" id="dynamic-table">
-                                <thead>
-                                <tr>
-                                    <th>Name</th>
-                                    <th>Prefix</th>
-                                    <th>Contact Person</th>
-                                    <th>Contact Number</th>
-                                    <th>Address</th>
-                                    <th>Location Admin</th>
-                                    <th>Location Operator</th>
-                                    <th>Action</th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                @foreach($locations as $location)
-                                    <tr class="gradeX">
-                                        <td>{{$location->name}}</td>
-                                        <td>{{$location->prefix}}</td>
-                                        <td>{{$location->contact_person}}</td>
-                                        <td>{{$location->contact_number}}</td>
-                                        <td>{{$location->address}}</td>
-                                        <td>{{$location->admin->name}}</td>
-                                        <td>{{$location->operator->name}}</td>
-                                        <td>
-                                            <button class="btn btn-success btn-sm"><i class="fa fa-check"></i></button>
-                                           <a href="{{route('location.edit', $location->id)}}">
-                                               <button class="btn btn-primary btn-sm"><i class="fa fa-pencil"></i></button>
-                                           </a>
-                                           {{-- <button class="btn btn-danger btn-sm"><i class="fa fa-trash-o "></i>
-                                            </button>--}}
-                                        </td>
-                                    </tr>
-                                @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </section>
-
+<section class="card">
+    <div class="card-body">
+        <table class="table table-hover w-100" data-datatable>
+            <thead><tr><th>Location</th><th>Prefix</th><th>Contact</th><th>Admin</th><th>Operator</th><th class="text-end">Stores</th><th class="text-end" data-orderable="false">Action</th></tr></thead>
+            <tbody>
+                @foreach($locations as $location)
+                    <tr>
+                        <td>{{ $location->name }}<small>{{ $location->address }}</small></td>
+                        <td>{{ $location->prefix }}</td>
+                        <td>{{ $location->contact_person }}<small>{{ $location->contact_number }}</small></td>
+                        <td>{{ $location->admin?->name ?? 'Not assigned' }}</td>
+                        <td>{{ $location->operator?->name ?? 'Not assigned' }}</td>
+                        <td class="num">{{ $location->store_count }}</td>
+                        <td class="actions"><a href="{{ route('location.edit', $location) }}" class="btn btn-sm btn-soft btn-soft-primary" title="Edit" aria-label="Edit"><i class="ri-pencil-line"></i></a></td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+</section>
 @endsection
-

@@ -3,212 +3,112 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreFormRequest;
-use App\location;
 use App\Store;
 use App\Transaction;
-use App\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Gate;
-use Yoeunes\Toastr\Toastr;
 
 class StoreController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function index()
+    public function index(Request $request)
     {
+        $stores = Store::visibleTo($request->user())->with('location')->orderBy('name')->get();
 
-
-        if (Gate::allows('isSuperAdmin')) {
-            $location = location::all();
-            $stores = Store::all();
-            $userId = Store::find(1);
-
-            return view('store.view', compact('stores', 'userId'));
-
-        } elseif (Gate::allows('isAdmin')) {
-
-            $location = location::where('admin_id', userId())
-                ->first();
-
-
-            if (empty($location)) {
-                Toastr()->error('You have no Stores', 'Create a store first');
-                return redirect()->back();
-            } else {
-                $stores = Store::where('location_id', $location->id)->get();
-
-
-                $userId = Store::find(1);
-                return view('store.view', compact('stores', 'userId'));
-            }
-
-
-        } elseif (Gate::allows('isOperator')) {
-
-            return 'not allowed';
-        }
-
-
+        return view('store.view', compact('stores'));
     }
 
-    /**
-     * Show the form for creating a new resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function create()
+    public function create(Request $request)
     {
+        $locations = $this->locations($request);
 
-        /*return Store::find(1)->location;
-        return Store::find($locationData->id);*/
+        if ($locations->isEmpty()) {
+            toastr()->error('A store needs a location. None is available to you yet.', 'Cannot create a store');
 
-        if (Gate::allows('isSuperAdmin')) {
-
-
-            $locationData = location::where('admin_id', userType())
-                ->first();
-
-            $allLocations = location::all();
-
-            return view('store.create', compact('locationData', 'allLocations'));
-
-
-        } elseif (Gate::allows('isAdmin')) {
-            $allLocations = location::all();
-            $locationData = location::where('admin_id', userId())
-                ->first();
-            if (empty($locationData)) {
-                Toastr()->error('You can not create store with creating location', 'No Location and store found');
-                return redirect()->back();
-            } else {
-                $allLocations = location::where('admin_id', userId())->first();
-                return view('store.create', compact('locationData', 'allLocations'));
-
-            }
-//            $transactions = Transaction::where('location_id', $location->id)->orderBy('id', 'desc')->paginate(10);
-
-        } elseif (Gate::allows('isOperator')) {
-
+            return redirect()->route('store.index');
         }
 
+        return view('store.form', ['store' => new Store(), 'locations' => $locations]);
     }
 
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param \Illuminate\Http\Request $request
-     * @return \Illuminate\Http\Response
-     */
     public function store(StoreFormRequest $request)
     {
+        $store = new Store();
+        $store->user_id = $request->user()->id;
+        $this->fill($store, $request)->save();
 
-        $location = location::where('admin_id', userId())
-            ->first();
-        $Store = new Store();
-        $Store->name = $request->storeName;
-        $Store->number = $request->storeNumber;
-        $Store->location_id = $location->id;
-        $Store->contact_name = $request->contactName;
-        $Store->contact_number = $request->contactNumber;
-        $Store->payment_method = $request->paymenMethod;
-        $Store->bank_mfs_name = $request->bank_mfs_name;
-        $Store->account_number = $request->acNumber;
-        $Store->payment_details = $request->paymentDetails;
-        $Store->user_id = userId();
-
-        $Store->save();
-        return redirect()->back()->with('successMsg', 'Store Successfully created');
+        return redirect()->route('store.index')->with('successMsg', 'Store Successfully created');
     }
 
-    /**
-     * Display the specified resource.
-     *
-     * @param \App\Store $store
-     * @return \Illuminate\Http\Response
-     */
-    public function show(Store $store)
+    public function edit(Request $request, $id)
     {
-        //
+        return view('store.form', ['store' => $this->find($request, $id), 'locations' => $this->locations($request)]);
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param \App\Store $store
-     * @return \Illuminate\Http\Response
-     */
-    public function edit($id)
+    public function update(StoreFormRequest $request, $id)
     {
-        $locationData = location::where('admin_id', userId())
-            ->first();
+        $this->fill($this->find($request, $id), $request)->save();
 
-        $allLocations = location::all();
-        $Store = Store::find($id);
-        return view('store.edit', compact('Store', 'allLocations', 'locationData'));
-
+        return redirect()->route('store.index')->with('successMsg', 'Store Successfully Updated');
     }
 
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param \Illuminate\Http\Request $request
-     * @param \App\Store $store
-     * @return \Illuminate\Http\Response
-     */
-    public function update(Request $request, $id)
+    public function active(Request $request, $id)
     {
-        $Store = Store::find($id);
+        $store = $this->find($request, $id);
+        $store->is_active = 1;
+        $store->save();
 
-        $Store->name = $request->storeName;
-        $Store->number = $request->storeNumber;
-        $Store->contact_name = $request->contactName;
-        $Store->location_id = $request->locationAdmin;
-        $Store->contact_number = $request->contactNumber;
-        $Store->payment_method = $request->paymenMethod;
-        $Store->bank_mfs_name = $request->bank_mfs_name;
-        $Store->account_number = $request->acNumber;
-        $Store->payment_details = $request->paymentDetails;
-
-        $Store->save();
-
-        return $this->index()->with('successMsg', 'Store Successfully Updated');
-
-    }
-
-    public function active($id)
-    {
-        Store::where('id', $id)->update(['is_active' => 1]);
         return redirect()->back()->with('successMsg', 'Store Successfully reactivated');
     }
 
-    public function deactivate($id)
+    public function deactivate(Request $request, $id)
     {
-        $transaction = Transaction::where('store_id', $id)->where('is_disburse', '0')->first();
-        if (isset($transaction)) {
-            Toastr()->error('Store can not be deactivated', 'This store has pending disbursements');
-            return redirect()->back();
+        $store = $this->find($request, $id);
 
-        } else {
-            Store::where('id', $id)->update(['is_active' => 0]);
-            return redirect()->back()->with('successMsg', 'Store Successfully deactivated');
+        if (Transaction::where('store_id', $store->id)->pending()->exists()) {
+            toastr()->error('This store has pending disbursements', 'Store can not be deactivated');
+
+            return redirect()->back();
         }
 
+        $store->is_active = 0;
+        $store->save();
 
+        return redirect()->back()->with('successMsg', 'Store Successfully deactivated');
     }
 
     /**
-     * Remove the specified resource from storage.
-     *
-     * @param \App\Store $store
-     * @return \Illuminate\Http\Response
+     * Active stores of a location, for the dependent dropdowns.
      */
-    public function destroy(Store $store)
+    public function byLocation(Request $request, $location)
     {
-        //
+        return Store::visibleTo($request->user())
+            ->where('location_id', $location)
+            ->where('is_active', 1)
+            ->orderBy('name')
+            ->get(['id', 'name']);
+    }
+
+    private function find(Request $request, $id): Store
+    {
+        return Store::visibleTo($request->user())->findOrFail($id);
+    }
+
+    private function locations(Request $request)
+    {
+        return $request->user()->locations()->orderBy('name')->get();
+    }
+
+    private function fill(Store $store, StoreFormRequest $request): Store
+    {
+        $store->name = $request->storeName;
+        $store->number = $request->storeNumber;
+        $store->location_id = $request->locationAdmin;
+        $store->contact_name = $request->contactName;
+        $store->contact_number = $request->contactNumber;
+        $store->payment_method = $request->paymenMethod;
+        $store->bank_mfs_name = $request->bank_mfs_name;
+        $store->account_number = $request->acNumber;
+        $store->payment_details = $request->paymentDetails ?? '';
+
+        return $store;
     }
 }

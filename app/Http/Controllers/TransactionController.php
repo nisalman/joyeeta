@@ -8,377 +8,183 @@ use App\Http\Requests\TransactionFormRequest;
 use App\location;
 use App\Store;
 use App\Transaction;
-use App\User;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
-use DB;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Gate;
-use Yoeunes\Toastr\Facades\Toastr;
+use Illuminate\Support\Facades\DB;
 
 class TransactionController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function check()
+    public function index(Request $request)
     {
-        return 1;
+        $filters = $request->validate([
+            'q' => 'nullable|string|max:100',
+            'store' => 'nullable|integer',
+            'status' => 'nullable|in:pending,disbursed,cancelled',
+            'from' => 'nullable|date',
+            'to' => 'nullable|date',
+        ]);
+
+        $transactions = Transaction::visibleTo($request->user())
+            ->with(['store', 'location', 'customer'])
+            ->when($filters['q'] ?? null, fn ($query, $q) => $query->where(
+                fn ($query) => $query->where('transactionID', 'like', "%{$q}%")
+                    ->orWhere('invoice_no', 'like', "%{$q}%")
+                    ->orWhereHas('customer', fn ($query) => $query
+                        ->where('mobile', 'like', "%{$q}%")
+                        ->orWhere('name', 'like', "%{$q}%"))
+            ))
+            ->when($filters['store'] ?? null, fn ($query, $store) => $query->where('store_id', $store))
+            ->when($filters['status'] ?? null, fn ($query, $status) => match ($status) {
+                'pending' => $query->pending(),
+                'disbursed' => $query->where('is_disburse', '1'),
+                'cancelled' => $query->where('is_cancelled', '1'),
+            })
+            ->when($filters['from'] ?? null, fn ($query, $from) => $query->whereDate('created_at', '>=', $from))
+            ->when($filters['to'] ?? null, fn ($query, $to) => $query->whereDate('created_at', '<=', $to))
+            ->latest('id')
+            ->paginate(15)
+            ->withQueryString();
+
+        $stores = Store::visibleTo($request->user())->orderBy('name')->pluck('name', 'id');
+
+        return view('transaction.view', compact('transactions', 'stores', 'filters'));
     }
 
-    public function index()
+    public function create(Request $request)
     {
+        $locations = $request->user()->locations()->orderBy('name')->pluck('name', 'id');
 
-        $this->vat_tax_calculation();
-        if (Gate::allows('isSuperAdmin')) {
-            $transactions = Transaction::orderBy('id', 'DESC')->paginate(10);
-            $allLocation = location::all();
+        if ($locations->isEmpty()) {
+            toastr()->error('No location is assigned to your account yet.', 'Cannot create a transaction');
 
-            return view('transaction.view', compact('transactions', 'allLocation'));
-
-        } elseif (Gate::allows('isAdmin')) {
-
-            $location = location::where('admin_id', userId())->first();
-            if (empty($location)) {
-                Toastr()->error('You have no Transactions', 'Create a store first');
-                return redirect()->back();
-            } else {
-                $transactions = Transaction::where('location_id', $location->id)->orderBy('id', 'desc')->paginate(10);
-                return view('transaction.view', compact('transactions'));
-            }
-
-
-        } elseif (Gate::allows('isOperator')) {
-            $location = location::where('operator_id', userId())->first();
-            if (empty($location)) {
-                Toastr()->error('You have no Transactions', 'Create a store first');
-                return redirect()->back();
-            } else {
-                $transactions = Transaction::where('location_id', $location->id)->orderBy('id', 'desc')->paginate(10);
-                return view('transaction.view', compact('transactions'));
-            }
-
-        }
-    }
-
-    public function search(Request $request)
-    {
-        $cus = Customer::where('mobile', $request->number)->first();
-
-        if (isset($request->transId)) {
-            return Transaction::where('transactionID', $request->transId)->get();
-        } else {
-            return Transaction::Where('location_id', $request->storeLocation)
-                ->orWhere('store_id', $request->storeId)
-                ->orWhere('is_disburse', $request->isDisbursed)
-                ->orWhere('customer_id', $cus->id)
-                ->orwhereBetween('created_at', [$request->from . '%', $request->to . '%'])
-                ->get();
+            return redirect()->route('admin.home');
         }
 
+        $locationId = old('storeLocation', $locations->count() === 1 ? $locations->keys()->first() : null);
+        $stores = Store::visibleTo($request->user())
+            ->where('location_id', $locationId)
+            ->where('is_active', 1)
+            ->orderBy('name')
+            ->pluck('name', 'id');
+        $cards = Card::orderBy('name')->get();
+
+        return view('transaction.create', compact('locations', 'locationId', 'stores', 'cards'));
     }
 
-    /**
-     * Show the form for creating a new resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function create()
-    {
-        // return User::find(userId())->location;
-
-        if (Gate::allows('isSuperAdmin')) {
-            $locationData = location::where('admin_id', userId())->first();
-            $card = Card::all();
-            $shopData = Store::all();
-            $allLocation = location::all();
-
-
-            return view('transaction.create', compact('locationData', 'shopData', 'allLocation', 'card'));
-
-        } elseif (Gate::allows('isAdmin')) {
-
-            $locationData = location::where('admin_id', userId())->first();
-            $card = Card::all();
-            if (empty($locationData)) {
-                Toastr()->error('You can not Transact store without creating location', 'Create a store first');
-                return redirect()->back();
-            } else {
-
-                $allLocations = location::where('admin_id', userId())->first();
-                $shopData = Store::where('location_id', $locationData->id)->get();
-                $allLocation = location::all();
-                return view('transaction.create', compact('locationData', 'shopData', 'allLocation', 'card'));
-
-            }
-
-            $shopData = Store::where('location_id', $locationData->id)->get();
-            $allLocation = location::all();
-
-
-            return view('transaction.create', compact('locationData', 'shopData', 'allLocation', 'card'));
-
-        } elseif (Gate::allows('isOperator')) {
-            $card = Card::all();
-            $locationData = location::where('operator_id', Auth::user()->id)->first();
-            if (empty($locationData)) {
-                Toastr()->error('You can not Transact store without creating location', 'Create a store first');
-                return redirect()->back();
-            } else {
-                $shopData = Store::where('location_id', $locationData->id)->get();
-                $allLocation = location::all();
-                return view('transaction.create', compact('locationData', 'shopData', 'allLocation', 'card'));
-
-            }
-        }
-    }
-
-    public function show($id)
-    {
-        $transaction = [];
-        $transactions = Transaction::find($id);
-
-        $store = Store::find($transactions->store_id);
-        $customer = Customer::find($transactions->customer_id);
-        $card = Card::find($transactions->cardType);;
-
-        $transactions->id;
-        $transactions->transactionID;
-        $transactions->location_id = $store->location->name;
-        $transactions->store_id = $store->name;
-        $transactions->customerName = $customer->name;
-        $transactions->customerMobile = $customer->mobile;
-        $transactions->customerAddress = $customer->address;
-        $transactions->cardNo;
-        $transactions->final_payable;
-        $transactions->cardType = $card->name;
-        $transactions->apprCode;
-        $transactions->dateTime = Carbon::parse($transactions->dateTime)->format('d-m-y h:m');;
-
-        return response()->json($transactions);
-    }
-
-    public function test()
-    {
-        return Transaction::find(4)->customers;
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param \Illuminate\Http\Request $request
-     * @return \Illuminate\Http\Response
-     */
     public function store(TransactionFormRequest $request)
     {
+        $transaction = DB::transaction(function () use ($request) {
+            $customer = Customer::where('mobile', $request->customer_number)->first();
 
-        $storePrefix = location::find($request->storeLocation)->prefix;
-        $transactionID = $storePrefix . '-' . mt_rand(1000000000, 9999999999);
-
-        $getCustomerInfo = Customer::where('mobile', $request->customer_number)
-            ->first();
-
-        $invoiceNO = Carbon::parse()->nowWithSameTz()->format('ydmhm');
-
-        /*        $updateBalance = Store::find($request->storeLocation)->balance + $request->finalPayable;*/
-
-
-
-        if ($getCustomerInfo == NULL) {
-
-            $Customer = new Customer();
-            $Customer->name = $request->customerName;
-            $Customer->mobile = $request->customer_number;
-            $Customer->address = $request->customerAddress;
-            $Customer->save();
-
-            $customerId = $Customer->id;
-
-        } else {
-
-            $customer = Customer::where('mobile', $request->customer_number)
-                ->select('id')
-                ->first();
-            $customerId = $customer->id;
-        }
-        return $this->saveTransaction($customerId, $transactionID, $invoiceNO, $request);
-    }
-
-    public function viewCancelledlist()
-    {
-        $allLocation = location::all();
-        return $transactions = Transaction::where('is_cancelled', '1')
-            ->paginate(10);
-        return view('transaction.view_cancelled', compact('transactions', 'allLocation'));
-
-    }
-
-    /**
-     * Display the specified resource.
-     *
-     * @param \App\Transaction $transaction
-     * @return \Illuminate\Http\Response
-     */
-
-
-    public function saveTransaction($customerId, $transactionID, $invoiceNO, $request)
-    {
-
-        $costCarryType = Card::find($request->cardType);
-        $chargedAmount = (($costCarryType->charge)*$request->receiveable_payment)/100;
-
-        if ($costCarryType->paid_person == 1) {
-
-            $final_payable=$request->receiveable_payment+$chargedAmount;
-
-        } else {
-            $final_payable=$request->receiveable_payment-$chargedAmount;
-
-        }
-        $card=Card::find($request->cardType);
-
-        //return $request;
-        $Transaction = new Transaction();
-        $Transaction->store_id = $request->store_id;
-        $Transaction->transactionID = $transactionID;
-        $Transaction->location_id = $request->storeLocation;
-        $Transaction->customer_id = $customerId;
-        $Transaction->receiveable_payment = $request->receiveable_payment;
-        $Transaction->final_payable = $final_payable;
-        $Transaction->cardNo = $request->cardNo;
-        $Transaction->card_charge = $card->charge;
-        $Transaction->card_charge_carrier = $card->paid_person;
-        $Transaction->cardType = $card->paid_person;
-
-        $Transaction->apprCode = $request->apprCode;
-        $Transaction->dateTime = $request->dateTime;
-        $Transaction->invoice_no = $request->storeLocation . $invoiceNO;
-        $Transaction->save();
-
-        /* Store::where('id', $request->storeLocation)
-             ->update(['balance' => $updateBalance]);*/
-
-        if ($request->pr) {
-            return $this->print($request, $Transaction);
-        }
-        return redirect()->back()->with('successMsg', 'Transaction Successfully created');
-    }
-
-    public function autocomplete(Request $request)
-    {
-        if ($request->get('query')) {
-
-            $query = $request->get('query');
-            $data = DB::table('customers')
-                ->where('mobile', 'LIKE', "%{$query}%")
-                ->get();
-
-            $output = '<ul class="dropdown-menu" id="numberDropDown" style="display:block; position:relative">';
-            foreach ($data as $row) {
-                $output .= '
-       <li>' . $row->mobile . '</li>
-       ';
+            if (! $customer) {
+                $customer = new Customer();
+                $customer->mobile = $request->customer_number;
+                $customer->name = $request->customerName;
+                $customer->address = $request->customerAddress;
+                $customer->save();
             }
-            $output .= '</ul>';
-            echo $output;
 
+            $card = Card::findOrFail($request->cardType);
 
-        }
+            $transaction = new Transaction();
+            $transaction->transactionID = $this->newTransactionId($request->storeLocation);
+            $transaction->invoice_no = $request->storeLocation.now()->format('ydmHis');
+            $transaction->store_id = $request->store_id;
+            $transaction->location_id = $request->storeLocation;
+            $transaction->customer_id = $customer->id;
+            $transaction->receiveable_payment = $request->receiveable_payment;
+            $transaction->final_payable = $card->payableFor((float) $request->receiveable_payment);
+            $transaction->card_charge = $card->charge;
+            $transaction->card_charge_carrier = $card->paid_person;
+            $transaction->cardType = $card->id;
+            $transaction->cardNo = $request->cardNo;
+            $transaction->apprCode = $request->apprCode;
+            $transaction->dateTime = $request->dateTime;
+            $transaction->save();
+
+            return $transaction;
+        });
+
+        // Redirecting keeps a page refresh from saving the sale twice
+        return $request->has('pr')
+            ? redirect()->route('transaction.invoice', $transaction)
+            : redirect()->route('transaction.create')->with('successMsg', 'Transaction Successfully created');
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param \App\Transaction $transaction
-     * @return \Illuminate\Http\Response
-     */
-    public function edit(Transaction $transaction)
+    public function show(Request $request, $id)
     {
-        //
+        $transaction = $this->find($request, $id);
+
+        return response()->json([
+            'transactionID' => $transaction->transactionID,
+            'invoice_no' => $transaction->invoice_no,
+            'location' => $transaction->location?->name,
+            'store' => $transaction->store?->name,
+            'customer' => $transaction->customer?->name,
+            'mobile' => $transaction->customer?->mobile,
+            'address' => $transaction->customer?->address,
+            'amount' => money($transaction->amount()),
+            'charge' => (float) $transaction->card_charge.'% ('.(Card::CARRIERS[(int) $transaction->card_charge_carrier] ?? 'n/a').')',
+            'payable' => money($transaction->final_payable),
+            'card' => $transaction->card?->name,
+            'cardNo' => $transaction->cardNo,
+            'apprCode' => $transaction->apprCode,
+            'dateTime' => $transaction->dateTime?->format('d M Y, h:i A'),
+            'batch' => $transaction->batch_id,
+            'invoiceUrl' => route('transaction.invoice', $transaction),
+        ]);
     }
 
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param \Illuminate\Http\Request $request
-     * @param \App\Transaction $transaction
-     * @return \Illuminate\Http\Response
-     */
-    public function update(Request $request, Transaction $transaction)
+    public function invoice(Request $request, $id)
     {
-        //
+        return view('print', ['transaction' => $this->find($request, $id)]);
     }
 
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param \App\Transaction $transaction
-     * @return \Illuminate\Http\Response
-     */
-    public function cancel($id)
+    public function cancel(Request $request, $id)
     {
+        $transaction = $this->find($request, $id);
 
-        $transaction = Transaction::where('id', $id)->first();
+        // The condition is part of the update so a payout at the same moment wins.
+        // A cancelled sale also leaves its batch, otherwise it would be paid out.
+        $cancelled = Transaction::whereKey($transaction->id)
+            ->where('is_disburse', '0')
+            ->update(['is_cancelled' => '1', 'batch_id' => null]);
 
-        if ($transaction->is_disburse == 0 || $transaction->batch_id == null) {
-            Transaction::where('id', $id)->update(['is_cancelled' => 1]);
-            return redirect()->back()->with('successMsg', 'Transaction Successfully cancelled');
-        } else {
-            Toastr()->error('Transaction can not cancelled', 'Sorry');
+        if (! $cancelled) {
+            toastr()->error('It has already been disbursed.', 'Transaction cannot be cancelled');
+
             return redirect()->back();
         }
 
-
+        return redirect()->back()->with('successMsg', 'Transaction Successfully cancelled');
     }
 
-    public function active($id)
+    public function active(Request $request, $id)
     {
-        Transaction::where('id', $id)->update(['is_cancelled' => 0]);
+        $transaction = $this->find($request, $id);
+
+        // Its old batch may be paid out by now, so it starts without one
+        Transaction::whereKey($transaction->id)
+            ->where('is_cancelled', '1')
+            ->update(['is_cancelled' => '0', 'batch_id' => null]);
+
         return redirect()->back()->with('successMsg', 'Transaction Successfully reactivated');
     }
 
-
-    public function getStorebyLocation($id)
+    private function find(Request $request, $id): Transaction
     {
-        $store_ids = DB::table("stores")->where("location_id", $id)->where('is_active', 1)->pluck("name", "id");
-        return json_encode($store_ids);
+        return Transaction::visibleTo($request->user())
+            ->with(['store', 'location', 'customer', 'card'])
+            ->findOrFail($id);
     }
 
-    public function print($request, $Transaction)
+    private function newTransactionId($locationId): string
     {
-        //return $Transaction;
-        $trans = $request;
-        $card=Card::find($trans->cardType);
-        $customer = Customer::where('mobile', $request->customer_number)->first();
-        $trans['transactionID'] = $Transaction->transactionID;
+        $prefix = location::findOrFail($locationId)->prefix;
 
-        $store = Store::find($trans->storeLocation)->first();
-        $trans['store_name'] = Store::find($trans->store_id)->name;
-        $trans['date'] = Carbon::parse($trans->dateTime)->format('d-m-Y');
-        $trans['time'] = Carbon::parse($trans->dateTime)->format('h:m');
-        $trans['invoice_no'] = $Transaction->invoice_no;
-        $trans['final_pay'] = $Transaction->final_payable;
+        do {
+            $id = $prefix.'-'.random_int(1000000000, 9999999999);
+        } while (Transaction::where('transactionID', $id)->exists());
 
-        if ($card->paid_person==1)
-        {
-            $trans['card_charge'] = $card->charge;
-            $trans['card_charge_carrier']= 'Card charge added (+)';
-        }
-        else
-        {
-            $trans['card_charge'] = 0;
-            $trans['card_charge_carrier']= 'Card charge ';
-        }
-
-        //return $trans;
-        return view('print', compact('trans', 'customer'));
+        return $id;
     }
-
-    public function vat_tax_calculation()
-    {
-        return 1;
-    }
-
 }

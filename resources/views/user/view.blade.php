@@ -1,63 +1,30 @@
 @extends('layouts.app')
-
+@section('title', 'Users')
+@section('actions')<a href="{{ route('user.create') }}" class="btn btn-primary"><i class="ri-add-line"></i> Create user</a>@endsection
 @section('content')
-    <section class="wrapper">
-        <div class="row">
-            <div class="col-lg-12">
-                <section class="card">
-                    <header class="card-header">
-                        User List
-                    </header>
-                    @include('layouts.partial.validationMessage')
-                    <div class="card-body">
-                        <div class="adv-table">
-                            <table class="display table table-bordered table-striped" id="dynamic-table">
-                                <thead>
-                                <tr>
-                                    <th>SL No.</th>
-                                    <th>Name</th>
-                                    <th>Mobile</th>
-                                    <th>Email</th>
-                                    <th class="hidden-phone">User Role</th>
-                                    <th class="hidden-phone">Status</th>
-                                    <th>Action</th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                @foreach($users as $key=>$user)
-                                <tr class="gradeX">
-                                    <td>{{$key+1}}</td>
-                                    <td>{{$user->name}}</td>
-                                    <td>{{$user->mobile}}</td>
-                                    <td>{{$user->email}}</td>
-                                    <td class="center hidden-phone">{{$user->role_name}}</td>
-                                    <td class="center hidden-phone">
-                                        @if($user->status==1)
-                                            <span class="badge badge-success label-mini">Active</span>
-                                        @else
-                                            <span class="badge badge-danger label-mini">Inactive</span>
-                                            @endif
-                                    </td>
-                                    <td>
-{{--
-                                        <button class="btn btn-success btn-sm" type="button" data-toggle="modal" data-target="#exampleModalCenter"><i class="fa fa-check"></i></button>
---}}
-                                        <a href="{{route('user.edit', $user->id)}}"><button class="btn btn-primary btn-sm"><i class="fa fa-pencil"></i></button></a>
-                                        @if($user->status==1)
-                                            <a href="{{route('user.deactivated', $user->id)}}"><button class="btn btn-danger btn-sm"><i class="fa fa-ban "></i></button></a>
-                                        @else
-                                            <a href="{{route('user.reactivated', $user->id)}}"><button class="btn btn-success btn-sm"><i class="fa fa-check "></i></button></a>
-
-                                        @endif
-                                    </td>
-                                </tr>
-                                @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </section>
-                @include('modal')
-
+<section class="card">
+    <div class="card-body">
+        <table class="table table-hover w-100" data-datatable>
+            <thead><tr><th>Name</th><th>Mobile</th><th>Role</th><th>Status</th><th class="text-end" data-orderable="false">Action</th></tr></thead>
+            <tbody>
+                @foreach($users as $user)
+                    <tr>
+                        <td>{{ $user->name }}<small>{{ $user->email }}</small></td>
+                        <td>{{ $user->mobile }}</td>
+                        <td>{{ \App\User::ROLES[$user->user_role_id] ?? $user->role_name }}</td>
+                        <td>@if($user->isActive())<x-status tone="success" icon="ri-checkbox-circle-line">Active</x-status>@else<x-status tone="danger" icon="ri-close-circle-line">Inactive</x-status>@endif</td>
+                        <td class="actions">
+                            <a href="{{ route('user.edit', $user) }}" class="btn btn-sm btn-soft btn-soft-primary" title="Edit" aria-label="Edit"><i class="ri-pencil-line"></i></a>
+                            @if(! $user->isActive())
+                                <x-action :url="route('user.reactivated', $user)" icon="ri-check-line" label="Activate" tone="success" />
+                            @elseif(! $user->is(Auth::user()))
+                                <x-action :url="route('user.deactivated', $user)" icon="ri-forbid-line" label="Deactivate" tone="danger" confirm="Deactivate {{ $user->name }}? They will be signed out." />
+                            @endif
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+</section>
 @endsection
-

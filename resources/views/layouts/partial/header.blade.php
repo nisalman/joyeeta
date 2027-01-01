@@ -1,41 +1,33 @@
-<!--header start-->
-<header class="header white-bg">
-    <div class="sidebar-toggle-box">
-        <i class="fa fa-bars"></i>
-    </div>
-    <!--logo start-->
-    <a href="{{route('admin.home')}}" class="logo">Joyeeta<span>POS</span></a>
-    <!--logo end-->
-
-    <div class="top-nav ">
-        @flasher_render
-
-        <!--search & user info start-->
-        <ul class="nav pull-right top-menu">
+<header class="app-topbar">
+    <button type="button" class="btn btn-topbar" data-sidebar-toggle aria-label="Toggle menu">
+        <i class="ri-menu-2-line"></i>
+    </button>
+    <form action="{{ route('transaction.index') }}" class="app-search" role="search">
+        <i class="ri-search-line"></i>
+        <input type="search" name="q" class="form-control" placeholder="Search transaction, invoice or customer" aria-label="Search transactions">
+    </form>
+    <a href="{{ route('transaction.create') }}" class="btn btn-primary ms-auto">
+        <i class="ri-add-line"></i> <span class="d-none d-sm-inline">New sale</span>
+    </a>
+    <button type="button" class="btn btn-topbar" data-theme-toggle aria-label="Toggle dark mode">
+        <i class="ri-moon-line theme-light"></i><i class="ri-sun-line theme-dark"></i>
+    </button>
+    <div class="dropdown">
+        <button type="button" class="app-user" data-bs-toggle="dropdown" aria-expanded="false">
+            <span class="app-avatar">{{ mb_strtoupper(mb_substr(Auth::user()->name, 0, 1)) }}</span>
+            <span class="d-none d-md-block">
+                <span class="d-block fw-semibold">{{ Auth::user()->name }}</span>
+                <small>{{ \App\User::ROLES[Auth::user()->user_role_id] ?? '' }}</small>
+            </span>
+            <i class="ri-arrow-down-s-line d-none d-md-block"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
             <li>
-                <input type="text" class="form-control search" placeholder="Search">
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit" class="dropdown-item"><i class="ri-logout-box-r-line me-2"></i>Log out</button>
+                </form>
             </li>
-            <!-- user login dropdown start-->
-            <li class="dropdown">
-                <a data-toggle="dropdown" class="dropdown-toggle" href="#">
-{{--                    <img alt="" src="{{asset('admin/img/avatar1_small.jpg')}}">--}}
-                    <span class="username">
-                       {{\Illuminate\Support\Facades\Auth::user()->role_name}}
-                    </span>
-                    <b class="caret"></b>
-                </a>
-                <ul class="dropdown-menu extended logout dropdown-menu-right">
-                    <div class="log-arrow-up"></div>
-                    {{--<li><a href="#"><i class=" fa fa-suitcase"></i>Profile</a></li>
-                    <li><a href="#"><i class="fa fa-cog"></i> Settings</a></li>
-                    <li><a href="#"><i class="fa fa-bell-o"></i> Notification</a></li>--}}
-                    <li><a href="{{url('logout')}}"><i class="fa fa-key"></i> Log Out</a></li>
-                </ul>
-            </li>
-
-            <!-- user login dropdown end -->
         </ul>
-        <!--search & user info end-->
     </div>
 </header>
-<!--header end-->

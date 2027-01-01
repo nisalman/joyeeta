@@ -1,86 +1,34 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="en" data-bs-theme="light">
 <head>
-    <title>Joyeeta</title>
-    <meta charset="UTF-8">
+    <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <!--===============================================================================================-->
-    <link rel="icon" type="image/png" href="{{asset('login_asset/images/icons/joyeeta_foundation.jpg')}}"/>
-    <!--===============================================================================================-->
-    <link rel="stylesheet" type="text/css" href="{{asset('login_asset/vendor/bootstrap/css/bootstrap.min.css')}}">
-    <!--===============================================================================================-->
-    <link rel="stylesheet" type="text/css"
-          href="{{asset('login_asset/fonts/font-awesome-4.7.0/css/font-awesome.min.css')}}">
-    <!--===============================================================================================-->
-    <link rel="stylesheet" type="text/css" href="{{asset('login_asset/css/util.css')}}">
-    <link rel="stylesheet" type="text/css" href="{{asset('login_asset/css/main.css')}}">
-    <style>
-        footer {
-            position: fixed;
-            left: 0;
-            bottom: 0;
-            width: 100%;
-            color: white;
-            text-align: center;
-        }
-    </style>
-    <!--===============================================================================================-->
+    <title>Sign in | Joyeeta POS</title>
+    @include('layouts.partial.head')
 </head>
-
-<body>
-
-@include('layouts.partial.validationMessage')
-<div class="limiter">
-    <div class="container-login100">
-        <div class="wrap-login100">
-            <form class="login100-form validate-form" method="POST" action="{{ route('login') }}">
-                @csrf
-                <span class="login100-form-title p-b-26">
-                        						<img src="{{asset('login_asset/images/icons/joyeeta_foundation.jpg')}}"
-                                                     height="100px" width="100px"/>
-					</span>
-                <span class="login100-form-title p-b-48" style="color: #ffb700">
-                    Joyeeta POS
-					</span>
-
-                <div class="wrap-input100 validate-input" data-validate="Valid email is: a@b.c">
-                    <input class="input100" type="text" name="email" id="email" value="{{old('email')}}">
-                    <span class="focus-input100"></span>
+<body class="auth-page">
+<aside class="auth-brand">
+    <img src="{{ asset('theme/img/joyeeta_foundation.jpg') }}" alt="Joyeeta Foundation">
+    <p>Sales and payouts for women entrepreneurs</p>
+</aside>
+<main>
+    <div class="auth-form">
+        <h1>Sign in to Joyeeta POS</h1>
+        @if(session('error'))
+            <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
+        @endif
+        <form method="POST" action="{{ route('login') }}">
+            @csrf
+            <div class="row g-3">
+                <x-field name="email" type="email" label="Email" col="col-12" autocomplete="username" autofocus />
+                <x-field name="password" type="password" label="Password" col="col-12" autocomplete="current-password" />
+                <div class="col-12">
+                    <button class="btn btn-primary btn-lg w-100">Sign in</button>
                 </div>
-
-                <div class="wrap-input100 validate-input" data-validate="Enter password">
-						<span class="btn-show-pass">
-							<i class="zmdi zmdi-eye"></i>
-						</span>
-                    <input class="input100" type="password" name="password" value="{{old('password')}}">
-                    <span class="focus-input100"></span>
-                </div>
-
-                <div class="container-login100-form-btn">
-                    <div class="wrap-login100-form-btn">
-                        <div class="login100-form-bgbtn"></div>
-                        <button class="login100-form-btn">
-                            Login
-                        </button>
-                    </div>
-                </div>
-            </form>
-
-        </div>
-        <br>
+            </div>
+        </form>
+        <p class="auth-foot">Developed by <a href="https://ekshop.gov.bd">ekShop</a></p>
     </div>
-
-
-</div>
-
-<div id="dropDownSelect1"></div>
-
+</main>
 </body>
-<footer>
-    <div class="logoSet">
-        <span style="color: black">Developed by &nbsp: <a href="https://ekshop.gov.bd"> &nbsp ekShop - <img src="{{asset('admin/img/ekshop.jpg')}}"
-                                                                                 height="25px" width="40px"></a>
-        </span>
-    </div>
-</footer>
 </html>

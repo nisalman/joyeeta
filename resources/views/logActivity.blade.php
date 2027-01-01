@@ -1,54 +1,22 @@
 @extends('layouts.app')
-
+@section('title', 'Activity log')
 @section('content')
-    <section class="wrapper">
-
-        <div class="row">
-            <div class="col-lg-12">
-                <section class="card">
-                    <header class="card-header">
-                        Advanced Table
-                    </header>
-
-                    <div class="card-body">
-                        <div class="adv-table">
-                            <table class="display table table-bordered table-striped" id="dynamic-table">
-                                <thead>
-                                <tr>
-                                    <th>No</th>
-                                    <th>Subject</th>
-                                    <th>URL</th>
-                                    <th>Ip</th>
-                                    <th width="300px">User Agent</th>
-                                    <th>User Id</th>
-                                    <th>Date Time</th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                @if($logs->count())
-                                    @foreach($logs as $key => $log)
-                                        <tr>
-                                            <td>{{ ++$key }}</td>
-                                            <td>{{ $log->subject }}</td>
-                                            <td class="text-success">{{ $log->url }}</td>
-
-                                            <td class="text-warning">{{ $log->ip }}</td>
-                                            <td class="text-danger">{{ $log->agent }}</td>
-                                            <td>{{ $log->user_name }}</td>
-                                            <td>
-                                                {{ Carbon\Carbon::parse($log->created_at)->format('d/m/Y h:m:s') }}
-
-                                            </td>
-                                        </tr>
-                                    @endforeach
-                                @endif
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </section>
-            </div>
-        </div>
-    </section>
+<section class="card">
+    <div class="card-body">
+        <table class="table table-hover w-100" data-datatable>
+            <thead><tr><th>Activity</th><th>User</th><th>IP</th><th>Browser</th><th>Time</th></tr></thead>
+            <tbody>
+                @foreach($logs as $log)
+                    <tr>
+                        <td>{{ $log->subject }}<small class="text-break">{{ $log->url }}</small></td>
+                        <td>{{ $log->user_name }}</td>
+                        <td>{{ $log->ip }}</td>
+                        <td><small class="text-break">{{ $log->agent }}</small></td>
+                        <td data-order="{{ $log->created_at?->timestamp }}">{{ $log->created_at?->format('d M Y, h:i:s A') }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+</section>
 @endsection
-

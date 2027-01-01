@@ -1,65 +1,31 @@
 @extends('layouts.app')
-
+@section('title', 'Stores')
+@section('actions')<a href="{{ route('store.create') }}" class="btn btn-primary"><i class="ri-add-line"></i> Create store</a>@endsection
 @section('content')
-    <section class="wrapper">
-        <div class="row">
-            <div class="col-lg-12">
-                <section class="card">
-                    <header class="card-header">
-                        Store Table
-                    </header>
-                    @include('layouts.partial.validationMessage')
-                    <div class="card-body">
-                        <div class="adv-table">
-                            <table class="display table table-bordered table-striped" id="dynamic-table">
-                                <thead>
-                                <tr>
-                                    <th>Name</th>
-                                    <th>Location</th>
-                                    <th>Number</th>
-                                    <th>Contact Name</th>
-                                    <th>Contact Number</th>
-                                    <th>Payment Method</th>
-                                    <th>Bank/MFS name</th>
-                                    <th>payment_details</th>
-                                    <th>Action</th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                @foreach($stores as $store)
-                                <tr class="gradeX">
-                                    <td>{{$store->name}}</td>
-                                    <td>{{$store->location->name}}</td>
-                                    <td>{{$store->location->prefix}}-{{$store->number}}</td>
-                                    <td>{{$store->contact_name}}</td>
-                                    <td>{{$store->contact_number}}</td>
-                                    <td>{{ paymentName($store->payment_method)}}</td>
-                                    <td>{{$store->bank_mfs_name}}</td>
-                                    <td>{{$store->payment_details}}</td>
-                                    <td>
-{{----}}
-                                        <a href="{{route('store.edit', $store->id)}}"><button class="btn btn-primary btn-sm"><i class="fa fa-pencil"></i></button></a>
-
-                                        @if($store->is_active==0)
-                                        <a href="{{route('store.active', $store->id)}}">
-                                            <button class="btn btn-success btn-sm view-btn"><i
-                                                    class="fa fa-check"></i>
-                                            </button>
-                                        </a>
-                                        @else
-                                            <a href="{{route('store.deactivate', $store->id)}}">
-                                                <button class="btn btn-danger btn-sm view-btn"><i
-                                                        class="fa fa-ban"></i>
-                                                </button>
-                                            </a>
-                                        @endif
-                                    </td>
-                                </tr>
-                                @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </section>
+<section class="card">
+    <div class="card-body">
+        <table class="table table-hover w-100" data-datatable>
+            <thead><tr><th>Store</th><th>Location</th><th>Contact</th><th>Payout account</th><th>Status</th><th class="text-end" data-orderable="false">Action</th></tr></thead>
+            <tbody>
+                @foreach($stores as $store)
+                    <tr>
+                        <td>{{ $store->name }}<small>{{ $store->location?->prefix }}-{{ $store->number }}</small></td>
+                        <td>{{ $store->location?->name }}</td>
+                        <td>{{ $store->contact_name }}<small>{{ $store->contact_number }}</small></td>
+                        <td>{{ $store->bank_mfs_name }} ({{ paymentName($store->payment_method) }})<small>{{ $store->account_number }}</small></td>
+                        <td>@if($store->is_active == 1)<x-status tone="success" icon="ri-checkbox-circle-line">Active</x-status>@else<x-status tone="danger" icon="ri-close-circle-line">Inactive</x-status>@endif</td>
+                        <td class="actions">
+                            <a href="{{ route('store.edit', $store) }}" class="btn btn-sm btn-soft btn-soft-primary" title="Edit" aria-label="Edit"><i class="ri-pencil-line"></i></a>
+                            @if($store->is_active == 1)
+                                <x-action :url="route('store.deactivate', $store)" icon="ri-forbid-line" label="Deactivate" tone="danger" confirm="Deactivate {{ $store->name }}?" />
+                            @else
+                                <x-action :url="route('store.active', $store)" icon="ri-check-line" label="Activate" tone="success" />
+                            @endif
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+</section>
 @endsection
-

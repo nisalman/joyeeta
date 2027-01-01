@@ -13,9 +13,12 @@ class RemoveDiscountColoum extends Migration
      */
     public function up()
     {
-        Schema::table('disbursements', function (Blueprint $table) {
-            $table->dropColumn('discount');
-        });
+        // Already dropped by the previous migration on a fresh database
+        if (Schema::hasColumn('disbursements', 'discount')) {
+            Schema::table('disbursements', function (Blueprint $table) {
+                $table->dropColumn('discount');
+            });
+        }
     }
 
     /**

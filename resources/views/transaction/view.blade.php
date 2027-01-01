@@ -1,115 +1,85 @@
 @extends('layouts.app')
-
+@section('title', 'Transactions')
+@section('subtitle', number_format($transactions->total()).' '.Str::plural('transaction', $transactions->total()).(array_filter($filters) ? ' match the filter' : ''))
 @section('content')
-    <section class="wrapper">
-        <div class="row">
-            <div class="col-lg-12">
-                <section class="card">
-                    <header class="card-header">
-                        Transaction Data
-                    </header>
-                    {{--                    @include('transaction.search')--}}
-                    @include('layouts.partial.validationMessage')
-
-                    <div class="card-body">
-                        <div class="adv-table">
-                            <table class="display table table-bordered table-striped">
-                                <thead>
-                                <tr>
-                                    <th>Trans ID</th>
-                                    <th>Store Name</th>
-                                    @cannot('isOperator','isAdmin')
-                                        <th>Location</th>
-                                    @endcannot
-                                    <th>Customer</th>
-                                    <th class="hidden-phone">Final Payable</th>
-                                    <th>Disbursed</th>
-                                    <th>Status</th>
-                                    <th>Date</th>
-                                    <th>Action</th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                @foreach($transactions as $transaction)
-                                    <tr class="gradeX">
-                                        <td>{{$transaction->transactionID}}</td>
-                                        <td>{{$transaction->store->name}}</td>
-                                        @cannot('isOperator', 'isAdmin')
-                                            <td>{{$transaction->location->name}}</td>
-                                        @endcannot
-                                        <td>{{$transaction->customer->name}}</td>
-                                        <td class="center hidden-phone">{{$transaction->final_payable}}</td>
-                                        <td>
-                                            @if($transaction->is_disburse==1)
-                                                <span class="badge badge-info label-mini">Yes</span>
-                                            @else
-                                                <span class="badge badge-danger label-mini">No</span>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            @if($transaction->is_cancelled==0)
-                                                <span class="badge badge-success label-mini">Active</span>
-                                            @else
-                                                <span class="badge badge-danger label-mini">Cancelled</span>
-                                            @endif
-                                        </td>
-                                        <td>{{ Carbon\Carbon::parse($transaction->created_at)->format('d/m/Y') }}</td>
-                                        <td>
-                                            <button class="btn btn-info btn-sm view-btn" data-toggle="modal"
-                                                    data-target="#exampleModalCenter" data-id="{{$transaction->id}}"><i
-                                                    class="fa fa-eye"></i>
-                                            </button>
-
-                                            @if($transaction->is_cancelled==1)
-                                                <a href="{{route('transaction.active', $transaction->id)}}">
-                                                    <button class="btn btn-success btn-sm view-btn"><i
-                                                            class="fa fa-check"></i>
-                                                    </button>
-                                                </a>
-                                            @else
-                                                <a href="{{route('transaction.cancel', $transaction->id)}}">
-                                                    <button class="btn btn-danger btn-sm view-btn"><i
-                                                            class="fa fa-ban"></i>
-                                                    </button>
-                                                </a>
-                                            @endif
-                                            {{--  <button class="btn btn-danger btn-sm"><i class="fa fa-trash-o "></i>
-                                              </button>--}}
-                                        </td>
-                                    </tr>
-                                @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </section>
-                {!! $transactions->links() !!}
-
-                @include('modal')
-                @endsection
-                @push('scripts')
-                    <script>
-                        $('.btn-info').on('click', function () {
-                            var sendUrl = window.location.pathname;
-                            $('#exampleModalCenter').trigger("reset");
-                            $('#exampleModalCenter').modal('show');
-                            var trans_id = $(this).data('id');
-                            $.get(sendUrl + '/' + trans_id, function (data) {
-                                console.log(data);
-                                $("#exampleModalCenterTitle").text("Transaction ID: " + data.transactionID);
-                                $("#storeLocation").text(data.location_id);
-                                $("#storeName").text(data.store_id);
-                                $("#customerName").text(data.customerName);
-                                $("#customerNumber").text(data.customerMobile);
-                                $("#address").text(data.customerAddress);
-                                $("#paidAmount").text(data.final_payable);
-                                $("#cardNumber").text(data.cardNo);
-                                $("#cardType").text(data.cardType);
-                                $("#cardCharge").text(data.card_charge + '%');
-                                $("#apprCode").text(data.apprCode);
-                                $("#td").text(data.dateTime);
-
-                            });
-                        });
-                    </script>
-    @endpush
+<form class="card filter-bar" method="GET">
+    <div class="filter-grow">
+        <label for="q">Search</label>
+        <input type="search" class="form-control" id="q" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="ID, invoice, customer or mobile">
+    </div>
+    <div>
+        <label for="store">Store</label>
+        <select class="form-select" id="store" name="store">
+            <option value="">All stores</option>
+            @foreach($stores as $id => $name)<option value="{{ $id }}" @selected(($filters['store'] ?? null) == $id)>{{ $name }}</option>@endforeach
+        </select>
+    </div>
+    <div>
+        <label for="status">Status</label>
+        <select class="form-select" id="status" name="status">
+            <option value="">All</option>
+            @foreach(['pending' => 'Waiting for payout', 'disbursed' => 'Disbursed', 'cancelled' => 'Cancelled'] as $key => $text)<option value="{{ $key }}" @selected(($filters['status'] ?? null) === $key)>{{ $text }}</option>@endforeach
+        </select>
+    </div>
+    <div><label for="from">From</label><input type="date" class="form-control" id="from" name="from" value="{{ $filters['from'] ?? '' }}"></div>
+    <div><label for="to">To</label><input type="date" class="form-control" id="to" name="to" value="{{ $filters['to'] ?? '' }}"></div>
+    <div class="d-flex gap-2">
+        <button class="btn btn-primary">Filter</button>
+        @if(array_filter($filters))<a href="{{ route('transaction.index') }}" class="btn btn-light">Clear</a>@endif
+    </div>
+</form>
+<section class="card">
+    @if($transactions->isEmpty())
+        <x-empty icon="ri-exchange-dollar-line" title="No transactions found">Change the filter or <a href="{{ route('transaction.create') }}">create a sale</a>.</x-empty>
+    @else
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr><th>Transaction</th><th>Store</th><th>Customer</th><th>Status</th><th class="text-end">Final payable</th><th class="text-end">Action</th></tr>
+                </thead>
+                <tbody>
+                    @foreach($transactions as $transaction)
+                        <tr>
+                            <td><button type="button" class="btn-link-plain" data-transaction="{{ route('transaction.show', $transaction) }}">{{ $transaction->transactionID }}</button><small>{{ $transaction->created_at?->format('d M Y') }}</small></td>
+                            <td>{{ $transaction->store?->name }}<small>{{ $transaction->location?->name }}</small></td>
+                            <td>{{ $transaction->customer?->name }}<small>{{ $transaction->customer?->mobile }}</small></td>
+                            <td><x-transaction-status :transaction="$transaction" /></td>
+                            <td class="num">{{ money($transaction->final_payable) }}</td>
+                            <td class="actions">
+                                <button type="button" class="btn btn-sm btn-soft btn-soft-primary" data-transaction="{{ route('transaction.show', $transaction) }}" title="View" aria-label="View"><i class="ri-eye-line"></i></button>
+                                <a href="{{ route('transaction.invoice', $transaction) }}" class="btn btn-sm btn-soft btn-soft-primary" title="Invoice" aria-label="Invoice"><i class="ri-printer-line"></i></a>
+                                @if($transaction->is_cancelled == 1)
+                                    <x-action :url="route('transaction.active', $transaction)" icon="ri-check-line" label="Reactivate" tone="success" />
+                                @elseif($transaction->is_disburse != 1)
+                                    <x-action :url="route('transaction.cancel', $transaction)" icon="ri-forbid-line" label="Cancel sale" tone="danger" confirm="Cancel transaction {{ $transaction->transactionID }}?" />
+                                @endif
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
+</section>
+{{ $transactions->links() }}
+<div class="modal fade" id="transaction-modal" tabindex="-1" aria-labelledby="transaction-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="transaction-title" data-field="transactionID"></h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <dl class="details">
+                    @foreach(['invoice_no' => 'Invoice', 'location' => 'Location', 'store' => 'Store', 'customer' => 'Customer', 'mobile' => 'Mobile', 'address' => 'Address', 'amount' => 'Amount', 'charge' => 'Card charge', 'payable' => 'Final payable', 'card' => 'Card type', 'cardNo' => 'Card number', 'apprCode' => 'APPR code', 'dateTime' => 'Date and time', 'batch' => 'Batch'] as $field => $label)
+                        <div><dt>{{ $label }}</dt><dd data-field="{{ $field }}"></dd></div>
+                    @endforeach
+                </dl>
+            </div>
+            <div class="modal-footer">
+                <a href="#" class="btn btn-primary" data-field-href="invoiceUrl"><i class="ri-printer-line"></i> Open invoice</a>
+            </div>
+        </div>
+    </div>
+</div>
+@endsection

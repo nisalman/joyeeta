@@ -1,107 +1,52 @@
-<!--sidebar start-->
-<aside>
-    <div id="sidebar" class="nav-collapse ">
-        <!-- sidebar menu start-->
-        <ul class="sidebar-menu" id="nav-accordion">
-            <li>
-                <a href="{{route('admin.home')}}">
-                    <i class="fa fa-dashboard"></i>
-                    <span>Dashboard</span>
+@php
+    $super = Gate::allows('isSuperAdmin');
+    $menu = array_filter([
+        'Overview' => [
+            ['Dashboard', 'ri-dashboard-line', 'admin.home', ['admin/dashboard'], true],
+        ],
+        'Sales' => [
+            ['New sale', 'ri-add-circle-line', 'transaction.create', ['admin/transaction/create'], true],
+            ['Transactions', 'ri-exchange-dollar-line', 'transaction.index', ['admin/transaction', 'admin/transaction/*/invoice'], true],
+        ],
+        'Payout' => [
+            ['Create batch', 'ri-stack-line', 'disbursement.create', ['admin/disbursement/create'], $super],
+            ['Batches to pay', 'ri-hand-coin-line', 'disbursement.batchList', ['admin/disbursements/*'], $super],
+            ['Payout history', 'ri-history-line', 'disbursement.index', ['admin/disbursement'], $super],
+            ['ekShop commission', 'ri-file-chart-line', 'report.index', ['admin/report'], $super],
+        ],
+        'Manage' => [
+            ['Stores', 'ri-store-2-line', 'store.index', ['admin/store*'], Gate::allows('manageStores')],
+            ['Locations', 'ri-map-pin-line', 'location.index', ['admin/location*'], $super],
+            ['Users', 'ri-group-line', 'user.index', ['admin/user*'], $super],
+        ],
+        'Settings' => [
+            ['Card charges', 'ri-bank-card-line', 'card.index', ['admin/card'], $super],
+            ['Rates', 'ri-percent-line', 'setting.index', ['admin/setting'], $super],
+            ['Activity log', 'ri-file-list-3-line', 'logActivity', ['admin/logActivity'], $super],
+        ],
+    ], fn ($items) => in_array(true, array_column($items, 4), true));
+@endphp
+<aside class="app-sidebar" id="app-sidebar">
+    <a href="{{ route('admin.home') }}" class="app-brand">
+        <img src="{{ asset('theme/img/joyeeta_foundation.jpg') }}" height="38" width="38" alt="">
+        <span>Joyeeta POS</span>
+    </a>
+    <nav class="app-menu" aria-label="Main">
+        @foreach($menu as $section => $items)
+            <p class="app-menu-title">{{ $section }}</p>
+            @foreach($items as [$label, $icon, $route, $patterns, $visible])
+                @continue(! $visible)
+                @php($active = Request::is(...$patterns))
+                <a href="{{ route($route) }}" class="menu-link {{ $active ? 'active' : '' }}" @if($active) aria-current="page" @endif>
+                    <i class="{{ $icon }}"></i> {{ $label }}
                 </a>
-            </li>
-            @can('isSuperAdmin')
-                <li class="sub-menu">
-                    <a href="javascript:;" class=" {{ Request::is('admin/location*') ? 'active': '' }}">
-                        <i class="fa fa-location-arrow"></i>
-                        <span>Location</span>
-                    </a>
-                    <ul class="sub">
-                        <li><a href="{{route('location.create')}}">Create</a></li>
-                        <li><a href="{{route('location.index')}}">All location</a></li>
-                    </ul>
-                </li>
-            @endcan
-            @cannot('isOperator')
-                <li class="sub-menu">
-                    <a href="javascript:;" class=" {{ Request::is('admin/store*') ? 'active': '' }}">
-                        <i class="fa fa-shopping-cart"></i>
-                        <span>Store</span>
-                    </a>
-                    <ul class="sub">
-                        <li><a href="{{route('store.create')}}">Create</a></li>
-                        <li><a href="{{route('store.index')}}">All store</a></li>
-                    </ul>
-                </li>
-            @endcannot
-            <li class=" sub-menu">
-                <a href="javascript:;" class=" {{ Request::is('admin/transaction*') ? 'active': '' }}">
-                    <i class="fa fa-money"></i>
-                    <span>Transaction</span>
-                </a>
-                <ul class="sub">
-                    <li><a href="{{route('transaction.create')}}">Create</a></li>
-                    <li><a href="{{route('transaction.index')}}">All Transaction</a></li>
-                </ul>
-            </li>
-            @can('isSuperAdmin')
-                <li class=" sub-menu">
-                    <a href="javascript:;" class=" {{ Request::is('admin/disbursement*') ? 'active': '' }}">
-                        <i class="fa fa-save"></i>
-                        <span>Disbursement</span>
-                    </a>
-                    <ul class="sub">
-                        <li><a href="{{route('disbursement.create')}}">Create</a></li>
-                        <li><a href="{{route('disbursement.batchList')}}">Batch List</a></li>
-                        <li><a href="{{route('disbursement.index')}}">Disbursement History</a></li>
-                    </ul>
-                </li>
-
-                <li class=" sub-menu">
-                    <a href="javascript:;" class=" {{ Request::is('admin/user*') ? 'active': '' }}">
-                        <i class="fa fa-users"></i>
-
-                        <span>User Management</span>
-                    </a>
-                    <ul class="sub">
-                        <li><a href="{{route('user.create')}}">Create</a></li>
-                        <li><a href="{{route('user.index')}}">All User</a></li>
-                    </ul>
-                </li>
-                <li class=" sub-menu">
-                    <a href="javascript:;" class=" {{ Request::is('admin/report*') ? 'active': '' }}">
-                        <i class="fa fa-file"></i>
-
-                        <span>Report</span>
-                    </a>
-                    <ul class="sub">
-                        <li><a href="{{route('report.index')}}">ekShop Commission</a></li>
-                    </ul>
-                </li>
-                <li class=" sub-menu">
-                    <a href="javascript:;" class=" {{ Request::is('admin/setting*') ? 'active': '' }}">
-                        <i class="fa fa-cog"></i>
-
-                        <span>Settings</span>
-                    </a>
-                    <ul class="sub">
-                        <li><a href="{{route('card.index')}}">Card Setting</a></li>
-                    </ul>
-                    <ul class="sub">
-                        <li><a href="{{route('setting.index')}}">Setup Settings</a></li>
-                    </ul>
-                    <ul class="sub">
-                        <li><a href="{{route('logActivity')}}">Activity Log</a></li>
-                    </ul>
-                </li>
-            @endcan
-        </ul>
-        <!-- sidebar menu end-->
-        <br> <br><br><br>
-        <span class="sidebar-class">
-        <img src="{{asset('admin/img/a2i.png')}}" height="55px" width="55px">
-        <img src="{{asset('admin/img/ekshop.jpg')}}" height="35px" width="50px">
-        <img src="{{asset('login_asset/images/icons/joyeeta_foundation.jpg')}}" height="50px" width="50px">
-            </span>
+            @endforeach
+        @endforeach
+    </nav>
+    <div class="app-partners">
+        <img src="{{ asset('theme/img/a2i.png') }}" height="34" alt="a2i">
+        <img src="{{ asset('theme/img/ekshop.jpg') }}" height="26" alt="ekShop">
+        <img src="{{ asset('theme/img/joyeeta_foundation.jpg') }}" height="34" alt="Joyeeta Foundation">
     </div>
 </aside>
-<!--sidebar end-->
+<div class="app-overlay" data-sidebar-toggle></div>
