@@ -100,6 +100,14 @@ Open http://localhost:8000 and sign in with a demo account. The password is `123
 
 These accounts are for local development only. The seeder refuses to run when `APP_ENV` is `production`.
 
+### With Docker
+
+```bash
+docker compose up --build
+```
+
+This starts the app and MySQL, creates the tables and adds the demo data. Open http://localhost:8000 and sign in with a demo account from the table above. Set `JOYEETA_PORT` to use another port. `docker compose down -v` removes the containers and the data.
+
 ## Tests
 
 ```bash

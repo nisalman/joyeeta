@@ -1,0 +1,48 @@
+# Joyeeta POS with demo data on your own computer: http://localhost:8000
+#   docker compose up --build
+# The demo accounts have a known password, so the port is open to this computer only.
+services:
+  app:
+    build:
+      context: .
+      args:
+        INSTALL_DEV: "true"
+    ports:
+      - "127.0.0.1:${JOYEETA_PORT:-8000}:80"
+    environment:
+      APP_NAME: Joyeeta POS
+      APP_ENV: local
+      APP_DEBUG: "false"
+      APP_URL: http://localhost:${JOYEETA_PORT:-8000}
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_DATABASE: joyeeta
+      DB_USERNAME: joyeeta
+      DB_PASSWORD: local-only
+      LOG_CHANNEL: stderr
+      SEED_DEMO: "true"
+    volumes:
+      - storage:/var/www/html/storage
+      - uploads:/var/www/html/public/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+  # No port is published: only the app can reach the database.
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: joyeeta
+      MYSQL_USER: joyeeta
+      MYSQL_PASSWORD: local-only
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysql -h 127.0.0.1 -u joyeeta -plocal-only joyeeta -e 'SELECT 1'"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+volumes:
+  storage:
+  uploads:
+  db:
